@@ -31,9 +31,7 @@ Gmail search for user-selected messages, signed inbound email, and screenshot
 OCR. Email and screenshot imports are drafts; a shopper must review and approve
 them before a return is created. Gmail access tokens are supplied by the
 authenticated client for each request and are not persisted by this service.
-Gmail search is not restricted to a retailer allowlist, and the current policy
-endpoint returns only unverified general guidance; retailer-specific sources
-must be curated before those areas are considered production-complete.
+Gmail search follows every result page for the selected 30- or 60-day window. Selected messages are imported only when they contain return, refund, exchange, or RMA language and the parser identifies an item, order reference, or return deadline. This relevance check is not a retailer allowlist or proof that a sender is trusted; every draft still requires shopper review. The current policy endpoint returns only unverified general guidance, so retailer-specific sources must be curated before those areas are considered production-complete.
 
 ## Package layout
 
