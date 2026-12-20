@@ -1,8 +1,8 @@
-package com.returnjar.controller;
+package com.returnjar.rest;
 
 import com.returnjar.model.DraftApprovalRequest;
+import com.returnjar.model.GmailMessageView;
 import com.returnjar.model.ImportView;
-import com.returnjar.service.GmailClient;
 import com.returnjar.service.ImportService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -52,7 +52,7 @@ public class ImportController {
     }
 
     @GetMapping("/gmail/search")
-    public List<GmailClient.GmailMessage> searchGmail(
+    public List<GmailMessageView> searchGmail(
         @RequestHeader("X-Gmail-Access-Token") String accessToken,
         @RequestParam(required = false) Integer days
     ) {

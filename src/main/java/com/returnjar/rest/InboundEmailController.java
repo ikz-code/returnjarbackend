@@ -1,4 +1,4 @@
-package com.returnjar.controller;
+package com.returnjar.rest;
 
 import com.returnjar.model.ImportView;
 import com.returnjar.service.InboundEmailService;

@@ -1,6 +1,7 @@
 package com.returnjar.service;
 
 import org.junit.jupiter.api.Test;
+import com.returnjar.model.ImportCandidate;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -13,7 +14,7 @@ class EmailParserTest {
 
     @Test
     void parsesReturnDetailsFromConfirmationText() {
-        EmailParser.Candidate candidate = parser.parseText("""
+        ImportCandidate candidate = parser.parseText("""
             Retailer: Northwind
             Item: Winter jacket
             Order number: RJ-12345
@@ -31,7 +32,7 @@ class EmailParserTest {
 
     @Test
     void leavesUncertainDeadlineEmptyForShopperReview() {
-        EmailParser.Candidate candidate = parser.parseText(
+        ImportCandidate candidate = parser.parseText(
             "Item: Winter jacket\nPlease return this soon.", "noreply@amazon.com", null);
 
         assertEquals("Amazon", candidate.retailer());

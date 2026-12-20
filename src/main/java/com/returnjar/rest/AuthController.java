@@ -1,5 +1,6 @@
-package com.returnjar.controller;
+package com.returnjar.rest;
 
+import com.returnjar.model.AccountView;
 import com.returnjar.service.AccountService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
@@ -28,12 +29,12 @@ public class AuthController {
     }
 
     @PostMapping("/register")
-    public AccountService.Account register(@Valid @RequestBody RegisterRequest request) {
+    public AccountView register(@Valid @RequestBody RegisterRequest request) {
         return accounts.register(request.email(), request.password());
     }
 
     @GetMapping("/me")
-    public AccountService.Account me(Authentication authentication) {
+    public AccountView me(Authentication authentication) {
         return accounts.getAccount(authentication.getName());
     }
 

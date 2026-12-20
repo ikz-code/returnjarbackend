@@ -1,4 +1,4 @@
-package com.returnjar.controller;
+package com.returnjar.rest;
 
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;

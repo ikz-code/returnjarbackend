@@ -1,5 +1,6 @@
 package com.returnjar.service;
 
+import com.returnjar.model.ImportCandidate;
 import jakarta.mail.MessagingException;
 import jakarta.mail.Multipart;
 import jakarta.mail.Part;
@@ -10,7 +11,6 @@ import org.springframework.stereotype.Component;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
@@ -53,7 +53,7 @@ public class EmailParser {
         }
     }
 
-    public Candidate parseText(String text, String sender, String subject) {
+    public ImportCandidate parseText(String text, String sender, String subject) {
         String content = ((subject == null ? "" : subject) + "\n" + (text == null ? "" : text)).trim();
         String retailer = match(RETAILER, content);
         if (retailer == null) {
@@ -70,7 +70,7 @@ public class EmailParser {
         fieldsFound += item == null ? 0 : 1;
         fieldsFound += orderReference == null ? 0 : 1;
         fieldsFound += deadline == null ? 0 : 1;
-        return new Candidate(retailer, item, orderReference, deadline, amount, "USD", fieldsFound / 4.0);
+        return new ImportCandidate(retailer, item, orderReference, deadline, amount, "USD", fieldsFound / 4.0);
     }
 
     private String extractText(Part part) throws MessagingException, IOException {
@@ -131,15 +131,5 @@ public class EmailParser {
         return Character.toUpperCase(label.charAt(0)) + label.substring(1);
     }
 
-    public record Candidate(
-        String retailer,
-        String itemName,
-        String orderReference,
-        LocalDate returnDeadline,
-        BigDecimal refundAmount,
-        String currency,
-        double confidence
-    ) {}
-
-    public record ParsedMessage(Candidate candidate, String messageId, String sender, String subject) {}
+    public record ParsedMessage(ImportCandidate candidate, String messageId, String sender, String subject) {}
 }

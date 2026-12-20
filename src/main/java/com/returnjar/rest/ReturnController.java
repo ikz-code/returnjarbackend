@@ -1,6 +1,7 @@
-package com.returnjar.controller;
+package com.returnjar.rest;
 
 import com.returnjar.model.CreateReturnRequest;
+import com.returnjar.model.DashboardView;
 import com.returnjar.model.ReturnEventView;
 import com.returnjar.model.ReturnStatus;
 import com.returnjar.model.ReturnView;
@@ -30,7 +31,7 @@ public class ReturnController {
     }
 
     @GetMapping("/dashboard")
-    public ReturnService.Dashboard dashboard(Authentication authentication) {
+    public DashboardView dashboard(Authentication authentication) {
         return returns.dashboard(authentication.getName());
     }
 

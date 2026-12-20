@@ -35,6 +35,14 @@ Gmail search is not restricted to a retailer allowlist, and the current policy
 endpoint returns only unverified general guidance; retailer-specific sources
 must be curated before those areas are considered production-complete.
 
+## Package layout
+
+- `rest/` maps HTTP requests and responses.
+- `service/` contains account, return, import, and integration workflows.
+- `data/` owns PostgreSQL queries and repositories.
+- `model/` contains shared request, response, and domain records.
+- `config/` contains application and security configuration.
+
 Build a backend-only container image with:
 
 ```sh

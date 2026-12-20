@@ -1,7 +1,6 @@
 package com.returnjar.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.returnjar.service.DatabaseUserDetailsService;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

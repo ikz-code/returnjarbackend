@@ -1,6 +1,6 @@
 package com.returnjar.service;
 
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.returnjar.data.AccountRepository;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -11,21 +11,19 @@ import java.util.Locale;
 
 @Service
 public class DatabaseUserDetailsService implements UserDetailsService {
-    private final JdbcTemplate jdbc;
+    private final AccountRepository accounts;
 
-    public DatabaseUserDetailsService(JdbcTemplate jdbc) {
-        this.jdbc = jdbc;
+    public DatabaseUserDetailsService(AccountRepository accounts) {
+        this.accounts = accounts;
     }
 
     @Override
     public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
-        return jdbc.query("SELECT email, password_hash FROM app_users WHERE email = ?",
-            (rs, rowNum) -> User.withUsername(rs.getString("email"))
-                .password(rs.getString("password_hash"))
+        return accounts.findCredentialsByEmail(email.toLowerCase(Locale.ROOT))
+            .map(account -> User.withUsername(account.email())
+                .password(account.passwordHash())
                 .roles("USER")
-                .build(), email.toLowerCase(Locale.ROOT))
-            .stream()
-            .findFirst()
+                .build())
             .orElseThrow(() -> new UsernameNotFoundException("Account not found"));
     }
 }
