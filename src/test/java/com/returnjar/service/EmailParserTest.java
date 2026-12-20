@@ -56,6 +56,7 @@ class EmailParserTest {
         EmailParser.ParsedMessage message = parser.parseEmail(raw);
 
         assertEquals("<message-1@example>", message.messageId());
+        org.junit.jupiter.api.Assertions.assertTrue(message.returnRelated());
         assertEquals("Winter jacket", message.candidate().itemName());
         assertEquals(LocalDate.of(2026, 6, 1), message.candidate().returnDeadline());
     }
