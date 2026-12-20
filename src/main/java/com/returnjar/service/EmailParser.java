@@ -30,7 +30,7 @@ public class EmailParser {
         "(?i)\\b(?:return deadline|return by|must be returned by|drop off by)\\s*[:\\-]?\\s*" +
             "([A-Z]{3,9}\\s+\\d{1,2},?\\s+\\d{4}|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}/\\d{1,2}/\\d{2,4})");
     private static final Pattern AMOUNT = Pattern.compile("(?<![A-Z\\w])\\$\\s*(\\d{1,7}(?:,\\d{3})*(?:\\.\\d{2})?)");
-    private static final Pattern RETURN_CONTEXT = Pattern.compile("(?i)\\\\b(return|refund|exchange|rma)\\\\b");
+    private static final Pattern RETURN_CONTEXT = Pattern.compile("(?i)\\b(return|refund|exchange|rma)\\b");
     private static final List<DateTimeFormatter> DATE_FORMATS = List.of(
         DateTimeFormatter.ofPattern("MMMM d, uuuu", Locale.US),
         DateTimeFormatter.ofPattern("MMMM d uuuu", Locale.US),
@@ -48,7 +48,7 @@ public class EmailParser {
                 ? null : message.getFrom()[0].toString();
             String subject = message.getSubject();
             String body = extractText(message);
-            String content = ((subject == null ? "" : subject) + "\\n" + body);
+            String content = ((subject == null ? "" : subject) + "\n" + body);
             boolean returnRelated = RETURN_CONTEXT.matcher(content).find();
             return new ParsedMessage(parseText(body, sender, subject), message.getMessageID(), sender, subject, returnRelated);
         } catch (MessagingException | IOException exception) {
