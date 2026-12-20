@@ -89,6 +89,13 @@ public class ImportService {
         return gmail.fetchSelected(accessToken, messageIds).stream()
             .map(message -> {
                 EmailParser.ParsedMessage parsed = parseEmail(message.raw(), HttpStatus.BAD_GATEWAY);
+                if (!parsed.returnRelated()
+                    || (parsed.candidate().itemName() == null
+                        && parsed.candidate().orderReference() == null
+                        && parsed.candidate().returnDeadline() == null)) {
+                    throw new ResponseStatusException(
+                        HttpStatus.UNPROCESSABLE_ENTITY, "Selected email does not contain recognizable return details");
+                }
                 return createImport(email, "GMAIL", message.id(), parsed.candidate());
             })
             .toList();
