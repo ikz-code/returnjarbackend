@@ -18,6 +18,7 @@ import java.util.regex.Pattern;
 public class GmailClient {
     private static final String API = "https://gmail.googleapis.com/gmail/v1/users/me";
     private static final Pattern MESSAGE_ID = Pattern.compile("[A-Za-z0-9_-]{1,200}");
+    private static final int PAGE_SIZE = 500;
     private final RestClient client;
 
     public GmailClient(RestClient.Builder builder) {
@@ -26,25 +27,36 @@ public class GmailClient {
 
     public List<GmailMessage> search(String accessToken, int days) {
         try {
-            JsonNode result = client.get()
-                .uri(uri -> uri.path("/messages")
-                    .queryParam("q", "newer_than:" + days + "d {return refund}")
-                    .queryParam("maxResults", 50)
-                    .build())
-                .headers(headers -> headers.setBearerAuth(accessToken))
-                .retrieve()
-                .body(JsonNode.class);
             List<GmailMessage> messages = new ArrayList<>();
-            if (result == null || !result.path("messages").isArray()) {
-                return messages;
-            }
-            for (JsonNode message : result.path("messages")) {
-                String id = message.path("id").asText(null);
-                if (id == null || !MESSAGE_ID.matcher(id).matches()) {
-                    continue;
+            String pageToken = null;
+            do {
+                String currentPageToken = pageToken;
+                JsonNode result = client.get()
+                    .uri(uri -> {
+                        var builder = uri.path("/messages")
+                            .queryParam("q", "newer_than:" + days + "d {return refund}")
+                            .queryParam("maxResults", PAGE_SIZE);
+                        if (currentPageToken != null) {
+                            builder.queryParam("pageToken", currentPageToken);
+                        }
+                        return builder.build();
+                    })
+                    .headers(headers -> headers.setBearerAuth(accessToken))
+                    .retrieve()
+                    .body(JsonNode.class);
+                if (result == null) {
+                    break;
                 }
-                messages.add(getMetadata(accessToken, id));
-            }
+                if (result.path("messages").isArray()) {
+                    for (JsonNode message : result.path("messages")) {
+                        String id = message.path("id").asText(null);
+                        if (id != null && MESSAGE_ID.matcher(id).matches()) {
+                            messages.add(getMetadata(accessToken, id));
+                        }
+                    }
+                }
+                pageToken = result.path("nextPageToken").asText(null);
+            } while (pageToken != null && !pageToken.isBlank());
             return messages;
         } catch (RestClientResponseException exception) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Gmail search failed");
