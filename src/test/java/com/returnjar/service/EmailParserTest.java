@@ -60,4 +60,19 @@ class EmailParserTest {
         assertEquals("Winter jacket", message.candidate().itemName());
         assertEquals(LocalDate.of(2026, 6, 1), message.candidate().returnDeadline());
     }
+    @Test
+    void marksUnrelatedEmailAsIneligibleForGmailImport() {
+        byte[] raw = """
+            From: updates@northwind.example
+            Subject: Your account settings changed
+            Content-Type: text/plain; charset=UTF-8
+
+            Your profile preferences were updated.
+            """.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+
+        EmailParser.ParsedMessage message = parser.parseEmail(raw);
+
+        org.junit.jupiter.api.Assertions.assertFalse(message.returnRelated());
+    }
+
 }
