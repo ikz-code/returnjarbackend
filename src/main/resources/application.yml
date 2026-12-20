@@ -1,0 +1,33 @@
+server:
+  port: ${PORT:8080}
+  servlet:
+    session:
+      cookie:
+        http-only: true
+        same-site: lax
+        secure: ${RETURNS_SECURE_COOKIE:true}
+spring:
+  application:
+    name: returnjar-backend
+  datasource:
+    url: ${RETURNS_DB_URL:jdbc:postgresql://localhost:5432/returnjar}
+    username: ${RETURNS_DB_USERNAME:returnjar}
+    password: ${RETURNS_DB_PASSWORD:}
+  flyway:
+    enabled: true
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 12MB
+  jackson:
+    default-property-inclusion: non_null
+  sql:
+    init:
+      mode: never
+returnjar:
+  email:
+    domain: ${RETURNS_EMAIL_DOMAIN:}
+    signing-key: ${RETURNS_EMAIL_SIGNING_KEY:}
+  ocr:
+    command: ${RETURNS_TESSERACT_COMMAND:tesseract}
+    timeout-seconds: 15

@@ -1,0 +1,145 @@
+package com.returnjar.service;
+
+import jakarta.mail.MessagingException;
+import jakarta.mail.Multipart;
+import jakarta.mail.Part;
+import jakarta.mail.Session;
+import jakarta.mail.internet.MimeMessage;
+import org.springframework.stereotype.Component;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.util.List;
+import java.util.Locale;
+import java.util.Properties;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+@Component
+public class EmailParser {
+    private static final Pattern RETAILER = Pattern.compile("(?im)^\\s*retailer\\s*:\\s*(.{1,160})\\s*$");
+    private static final Pattern ITEM = Pattern.compile("(?im)^\\s*(?:item|item name|product)\\s*:\\s*(.{1,240})\\s*$");
+    private static final Pattern ORDER = Pattern.compile(
+        "(?i)\\b(?:order(?:\\s+(?:number|no\\.?))?|order\\s*#)\\s*[:#-]?\\s*([A-Z0-9][A-Z0-9-]{4,39})\\b");
+    private static final Pattern DEADLINE = Pattern.compile(
+        "(?i)\\b(?:return deadline|return by|must be returned by|drop off by)\\s*[:\\-]?\\s*" +
+            "([A-Z]{3,9}\\s+\\d{1,2},?\\s+\\d{4}|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}/\\d{1,2}/\\d{2,4})");
+    private static final Pattern AMOUNT = Pattern.compile("(?<![A-Z\\w])\\$\\s*(\\d{1,7}(?:,\\d{3})*(?:\\.\\d{2})?)");
+    private static final List<DateTimeFormatter> DATE_FORMATS = List.of(
+        DateTimeFormatter.ofPattern("MMMM d, uuuu", Locale.US),
+        DateTimeFormatter.ofPattern("MMMM d uuuu", Locale.US),
+        DateTimeFormatter.ofPattern("MMM d, uuuu", Locale.US),
+        DateTimeFormatter.ofPattern("MMM d uuuu", Locale.US),
+        DateTimeFormatter.ISO_LOCAL_DATE,
+        DateTimeFormatter.ofPattern("M/d/uuuu", Locale.US),
+        DateTimeFormatter.ofPattern("M/d/uu", Locale.US)
+    );
+
+    public ParsedMessage parseEmail(byte[] raw) {
+        try {
+            MimeMessage message = new MimeMessage(Session.getInstance(new Properties()), new ByteArrayInputStream(raw));
+            String sender = message.getFrom() == null || message.getFrom().length == 0
+                ? null : message.getFrom()[0].toString();
+            String subject = message.getSubject();
+            String body = extractText(message);
+            return new ParsedMessage(parseText(body, sender, subject), message.getMessageID(), sender, subject);
+        } catch (MessagingException | IOException exception) {
+            throw new IllegalArgumentException("The email could not be parsed", exception);
+        }
+    }
+
+    public Candidate parseText(String text, String sender, String subject) {
+        String content = ((subject == null ? "" : subject) + "\n" + (text == null ? "" : text)).trim();
+        String retailer = match(RETAILER, content);
+        if (retailer == null) {
+            retailer = retailerFromSender(sender);
+        }
+        String item = match(ITEM, content);
+        String orderReference = match(ORDER, content);
+        LocalDate deadline = parseDate(match(DEADLINE, content));
+        Matcher amountMatcher = AMOUNT.matcher(content);
+        BigDecimal amount = amountMatcher.find()
+            ? new BigDecimal(amountMatcher.group(1).replace(",", "")) : null;
+        int fieldsFound = 0;
+        fieldsFound += retailer == null ? 0 : 1;
+        fieldsFound += item == null ? 0 : 1;
+        fieldsFound += orderReference == null ? 0 : 1;
+        fieldsFound += deadline == null ? 0 : 1;
+        return new Candidate(retailer, item, orderReference, deadline, amount, "USD", fieldsFound / 4.0);
+    }
+
+    private String extractText(Part part) throws MessagingException, IOException {
+        Object content = part.getContent();
+        if (content instanceof String text) {
+            return text;
+        }
+        if (content instanceof Multipart multipart) {
+            StringBuilder output = new StringBuilder();
+            for (int i = 0; i < multipart.getCount(); i++) {
+                Part bodyPart = multipart.getBodyPart(i);
+                if (bodyPart.isMimeType("text/plain") || bodyPart.isMimeType("multipart/*")) {
+                    output.append(extractText(bodyPart)).append('\n');
+                }
+            }
+            return output.toString();
+        }
+        return "";
+    }
+
+    private static String match(Pattern pattern, String text) {
+        Matcher matcher = pattern.matcher(text);
+        return matcher.find() ? matcher.group(1).trim() : null;
+    }
+
+    private static LocalDate parseDate(String value) {
+        if (value == null) {
+            return null;
+        }
+        String normalized = value.replaceAll("(?i)(\\d{1,2}),\\s+(\\d{4})", "$1, $2").trim();
+        for (DateTimeFormatter formatter : DATE_FORMATS) {
+            try {
+                return LocalDate.parse(normalized, formatter);
+            } catch (DateTimeParseException ignored) {
+                // Try the next explicit format.
+            }
+        }
+        return null;
+    }
+
+    private static String retailerFromSender(String sender) {
+        if (sender == null) {
+            return null;
+        }
+        Matcher address = Pattern.compile("@([A-Za-z0-9.-]+)").matcher(sender);
+        if (!address.find()) {
+            return null;
+        }
+        String domain = address.group(1).toLowerCase(Locale.ROOT);
+        String[] parts = domain.split("\\.");
+        if (parts.length < 2) {
+            return null;
+        }
+        String label = parts[parts.length - 2];
+        if (label.equals("gmail") || label.equals("yahoo") || label.equals("outlook") || label.equals("hotmail")) {
+            return null;
+        }
+        return Character.toUpperCase(label.charAt(0)) + label.substring(1);
+    }
+
+    public record Candidate(
+        String retailer,
+        String itemName,
+        String orderReference,
+        LocalDate returnDeadline,
+        BigDecimal refundAmount,
+        String currency,
+        double confidence
+    ) {}
+
+    public record ParsedMessage(Candidate candidate, String messageId, String sender, String subject) {}
+}

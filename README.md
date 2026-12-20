@@ -1,1 +1,99 @@
-# returnjarbackend
+# ReturnJar backend
+
+This repository contains backend code only. It is a Java 21 / Spring Boot REST
+API backed by PostgreSQL; it does not contain frontend assets.
+
+## Local development
+
+Prerequisites: Java 21, Maven 3.9+, PostgreSQL 17, and Tesseract OCR when
+processing screenshot imports.
+
+Set `RETURNS_DB_URL`, `RETURNS_DB_USERNAME`, and `RETURNS_DB_PASSWORD`. For
+local HTTP development, also set `RETURNS_SECURE_COOKIE=false`:
+
+```sh
+export RETURNS_DB_URL=jdbc:postgresql://localhost:5432/returnjar
+export RETURNS_DB_USERNAME=returnjar
+export RETURNS_DB_PASSWORD=your-local-database-password
+export RETURNS_SECURE_COOKIE=false
+mvn spring-boot:run
+```
+
+Flyway applies versioned schema migrations at startup. Run tests with:
+
+```sh
+mvn test
+```
+
+The application exposes session-based account authentication, owner-scoped
+return tracking and timelines, retailer policy guidance, message/import review,
+Gmail search for user-selected messages, signed inbound email, and screenshot
+OCR. Email and screenshot imports are drafts; a shopper must review and approve
+them before a return is created. Gmail access tokens are supplied by the
+authenticated client for each request and are not persisted by this service.
+Gmail search is not restricted to a retailer allowlist, and the current policy
+endpoint returns only unverified general guidance; retailer-specific sources
+must be curated before those areas are considered production-complete.
+
+Build a backend-only container image with:
+
+```sh
+cp .env.example .env
+# Set database credentials and a container-reachable RETURNS_DB_URL in .env.
+docker build -t returnjar-backend .
+docker run --rm --env-file .env -p 8080:8080 returnjar-backend
+```
+
+The database must be reachable from the container; `localhost` inside the
+container is not the host database.
+
+### Optional integrations
+
+Set `RETURNS_EMAIL_DOMAIN` and `RETURNS_EMAIL_SIGNING_KEY` to enable inbound
+email aliases. The configured worker must send
+`v1=<hex(HMAC-SHA256(key, timestamp + "." + alias + "." + rawBody))>` in
+`X-Returnjar-Signature` and the Unix timestamp in `X-Returnjar-Timestamp`.
+Requests outside the five-minute clock window are rejected. Set
+`RETURNS_TESSERACT_COMMAND` if the Tesseract executable is not named
+`tesseract`.
+
+## API outline
+
+- `GET /api/auth/csrf`, `POST /api/auth/register`, `POST /api/auth/login`,
+  `POST /api/auth/logout`
+- `GET /api/dashboard`, `/api/returns`, `/api/returns/{id}`, and
+  `POST /api/returns`; status changes use `PATCH /api/returns/{id}/status`
+- `GET /api/policies` and `GET /api/policies/{retailer}`
+- `POST /api/imports/paste`, `/api/imports/eml`, `/api/imports/screenshots`,
+  `/api/imports/gmail/search`, `/api/imports/gmail/import`, plus draft review
+  under `/api/imports/{id}`
+- Signed inbound mail is accepted at `POST /api/inbound/email/{alias}`
+
+All state-changing browser requests require the CSRF token returned by
+`/api/auth/csrf`. Return updates require the current version to prevent
+overwriting another edit. Application queries scope data to the signed-in user.
+Login accepts form fields `email` and `password`; the API does not accept or
+persist Gmail access tokens.
+
+## Branch strategy
+
+Use one short-lived branch per independently reviewable change, branched from
+`main`. Give every work branch a monotonically increasing, three-digit sequence
+number that is never reused in this repository:
+
+```text
+feature/001-backend-services
+fix/002-return-deadline-ordering
+docs/003-api-setup
+```
+
+Choose `feature/`, `fix/`, `docs/`, or `chore/` according to the change, then
+add the next sequence number and a short kebab-case description. Keep `main`
+deployable, use pull requests for integration, and delete merged work branches.
+The branch number identifies work history; it is not a release or API version.
+
+## Product constraints
+
+Return deadlines from email or OCR are unconfirmed candidates until reviewed.
+Retailer guidance is informational and must not override the deadline shown in
+an order confirmation. Automated retailer order lookup is out of scope.
