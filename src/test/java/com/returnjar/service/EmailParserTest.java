@@ -1,0 +1,78 @@
+package com.returnjar.service;
+
+import org.junit.jupiter.api.Test;
+import com.returnjar.model.ImportCandidate;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+class EmailParserTest {
+    private final EmailParser parser = new EmailParser();
+
+    @Test
+    void parsesReturnDetailsFromConfirmationText() {
+        ImportCandidate candidate = parser.parseText("""
+            Retailer: Northwind
+            Item: Winter jacket
+            Order number: RJ-12345
+            Return by: May 30, 2026
+            Refund amount: $129.00
+            """, null, null);
+
+        assertEquals("Northwind", candidate.retailer());
+        assertEquals("Winter jacket", candidate.itemName());
+        assertEquals("RJ-12345", candidate.orderReference());
+        assertEquals(LocalDate.of(2026, 5, 30), candidate.returnDeadline());
+        assertEquals(new BigDecimal("129.00"), candidate.refundAmount());
+        assertEquals(1.0, candidate.confidence());
+    }
+
+    @Test
+    void leavesUncertainDeadlineEmptyForShopperReview() {
+        ImportCandidate candidate = parser.parseText(
+            "Item: Winter jacket\nPlease return this soon.", "noreply@amazon.com", null);
+
+        assertEquals("Amazon", candidate.retailer());
+        assertEquals("Winter jacket", candidate.itemName());
+        assertNull(candidate.returnDeadline());
+        assertEquals(0.5, candidate.confidence());
+    }
+
+    @Test
+    void parsesTextFromEmlWithoutPersistingRawMessage() {
+        byte[] raw = """
+            From: returns@northwind.example
+            Subject: Return confirmation
+            Message-ID: <message-1@example>
+            Content-Type: text/plain; charset=UTF-8
+
+            Item: Winter jacket
+            Return by: 2026-06-01
+            """.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+
+        EmailParser.ParsedMessage message = parser.parseEmail(raw);
+
+        assertEquals("<message-1@example>", message.messageId());
+        org.junit.jupiter.api.Assertions.assertTrue(message.returnRelated());
+        assertEquals("Winter jacket", message.candidate().itemName());
+        assertEquals(LocalDate.of(2026, 6, 1), message.candidate().returnDeadline());
+    }
+    @Test
+    void marksUnrelatedEmailAsIneligibleForGmailImport() {
+        byte[] raw = """
+            From: updates@northwind.example
+            Subject: Your account settings changed
+            Content-Type: text/plain; charset=UTF-8
+
+            Your profile preferences were updated.
+            """.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+
+        EmailParser.ParsedMessage message = parser.parseEmail(raw);
+
+        org.junit.jupiter.api.Assertions.assertFalse(message.returnRelated());
+    }
+
+}

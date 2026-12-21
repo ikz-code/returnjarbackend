@@ -1,0 +1,43 @@
+package com.returnjar.service;
+
+import com.returnjar.data.AccountRepository;
+import com.returnjar.data.ImportRepository;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+class ImportServiceTest {
+    @Test
+    void rejectsSelectedGmailMessageWithoutReturnContext() {
+        AccountRepository accounts = mock(AccountRepository.class);
+        ImportRepository imports = mock(ImportRepository.class);
+        GmailClient gmail = mock(GmailClient.class);
+        byte[] raw = """
+            From: updates@northwind.example
+            Subject: Your account settings changed
+            Content-Type: text/plain; charset=UTF-8
+
+            Your profile preferences were updated.
+            """.getBytes(StandardCharsets.UTF_8);
+        when(gmail.fetchSelected("access-token", List.of("message-1"))).thenReturn(List.of(
+            new GmailClient.GmailMessage("message-1", "updates@northwind.example",
+                "Your account settings changed", "", null, null, raw)));
+        ImportService service = new ImportService(
+            accounts, imports, new EmailParser(), mock(OcrService.class), gmail, mock(ReturnService.class));
+
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+            () -> service.importSelectedGmail("shopper@example.test", "access-token", List.of("message-1")));
+
+        assertEquals(HttpStatus.UNPROCESSABLE_ENTITY, error.getStatusCode());
+        verifyNoInteractions(accounts, imports);
+    }
+}

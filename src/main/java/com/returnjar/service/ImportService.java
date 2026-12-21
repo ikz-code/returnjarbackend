@@ -1,0 +1,210 @@
+package com.returnjar.service;
+
+import com.returnjar.data.AccountRepository;
+import com.returnjar.data.ImportRepository;
+import com.returnjar.model.CreateReturnRequest;
+import com.returnjar.model.DraftApprovalRequest;
+import com.returnjar.model.ImportDraftView;
+import com.returnjar.model.GmailMessageView;
+import com.returnjar.model.ImportCandidate;
+import com.returnjar.model.ImportView;
+import com.returnjar.model.ReturnView;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.math.BigDecimal;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.List;
+import java.util.UUID;
+
+@Service
+public class ImportService {
+    private final AccountRepository accounts;
+    private final ImportRepository imports;
+    private final EmailParser parser;
+    private final OcrService ocr;
+    private final GmailClient gmail;
+    private final ReturnService returns;
+
+    public ImportService(
+        AccountRepository accounts,
+        ImportRepository imports,
+        EmailParser parser,
+        OcrService ocr,
+        GmailClient gmail,
+        ReturnService returns
+    ) {
+        this.accounts = accounts;
+        this.imports = imports;
+        this.parser = parser;
+        this.ocr = ocr;
+        this.gmail = gmail;
+        this.returns = returns;
+    }
+
+    @Transactional
+    public ImportView importPastedText(String email, String text) {
+        if (text == null || text.isBlank() || text.length() > 25_000) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Text must contain between 1 and 25000 characters");
+        }
+        return createImport(email, "PASTE", null, parser.parseText(text, null, null));
+    }
+
+    @Transactional
+    public ImportView importEml(String email, byte[] raw) {
+        if (raw.length == 0 || raw.length > 10 * 1024 * 1024) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Email file must be between 1 byte and 10 MB");
+        }
+        EmailParser.ParsedMessage message = parseEmail(raw, HttpStatus.BAD_REQUEST);
+        return createImport(email, "EML", safeMessageId(message.messageId(), raw), message.candidate());
+    }
+
+    @Transactional
+    public ImportView importScreenshot(String email, byte[] image) {
+        String text = ocr.readText(image);
+        if (text.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "No readable text was found in the screenshot");
+        }
+        return createImport(email, "SCREENSHOT", null, parser.parseText(text, null, null));
+    }
+
+    public List<GmailMessageView> searchGmail(String accessToken, Integer requestedDays) {
+        int days = requestedDays == null ? 30 : requestedDays;
+        if (days != 30 && days != 60) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Gmail search supports 30 or 60 days");
+        }
+        validateGmailToken(accessToken);
+        return gmail.search(accessToken, days).stream()
+            .map(message -> new GmailMessageView(message.id(), message.sender(), message.subject(),
+                message.snippet(), message.dateHeader(), message.receivedAt()))
+            .toList();
+    }
+
+    @Transactional
+    public List<ImportView> importSelectedGmail(String email, String accessToken, List<String> messageIds) {
+        validateGmailToken(accessToken);
+        return gmail.fetchSelected(accessToken, messageIds).stream()
+            .map(message -> {
+                EmailParser.ParsedMessage parsed = parseEmail(message.raw(), HttpStatus.BAD_GATEWAY);
+                if (!parsed.returnRelated()
+                    || (parsed.candidate().itemName() == null
+                        && parsed.candidate().orderReference() == null
+                        && parsed.candidate().returnDeadline() == null)) {
+                    throw new ResponseStatusException(
+                        HttpStatus.UNPROCESSABLE_ENTITY, "Selected email does not contain recognizable return details");
+                }
+                return createImport(email, "GMAIL", message.id(), parsed.candidate());
+            })
+            .toList();
+    }
+
+    @Transactional
+    public ImportView importForwarded(String alias, byte[] raw) {
+        AccountRepository.AccountProfile account = accounts.findByInboxAlias(alias)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Inbox alias not found"));
+        EmailParser.ParsedMessage message = parseEmail(raw, HttpStatus.BAD_REQUEST);
+        return createImport(account.email(), "FORWARDED", safeMessageId(message.messageId(), raw), message.candidate());
+    }
+
+    public List<ImportView> list(String email) {
+        return imports.findIdsForOwner(email).stream().map(id -> get(email, id)).toList();
+    }
+
+    public ImportView get(String email, UUID importId) {
+        return imports.findByOwner(email, importId)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Import not found"));
+    }
+
+    @Transactional
+    public ImportView approve(
+        String email, UUID importId, UUID itemId, DraftApprovalRequest request
+    ) {
+        ImportDraftView draft = imports.findDraftForUpdate(email, importId, itemId)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Import draft not found"));
+        if (!"REVIEW".equals(draft.reviewState()) || draft.version() != request.expectedVersion()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Import draft changed; reload and try again");
+        }
+
+        String retailer = choose(request.retailer(), draft.retailer());
+        String itemName = choose(request.itemName(), draft.itemName());
+        String orderReference = choose(request.orderReference(), draft.orderReference());
+        if (retailer == null || retailer.isBlank()
+            || (itemName == null || itemName.isBlank()) && (orderReference == null || orderReference.isBlank())) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST, "Retailer and an item name or order reference are required for approval");
+        }
+        BigDecimal amount = request.refundAmount() == null ? draft.refundAmount() : request.refundAmount();
+        String currency = choose(request.currency(), draft.currency());
+        CreateReturnRequest createRequest = new CreateReturnRequest(
+            retailer,
+            itemName,
+            orderReference,
+            request.purchasedAt(),
+            request.returnDeadline() == null ? draft.returnDeadline() : request.returnDeadline(),
+            request.reason(),
+            amount,
+            currency);
+
+        ReturnView created = returns.create(email, createRequest);
+        if (imports.approveDraft(importId, itemId, request.expectedVersion(), created.id()) != 1) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Import draft changed; reload and try again");
+        }
+        imports.refreshStatus(importId);
+        return get(email, importId);
+    }
+
+    @Transactional
+    public ImportView reject(String email, UUID importId, UUID itemId, long expectedVersion) {
+        if (imports.rejectDraft(email, importId, itemId, expectedVersion) != 1) {
+            get(email, importId);
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Import draft changed; reload and try again");
+        }
+        imports.refreshStatus(importId);
+        return get(email, importId);
+    }
+
+    private ImportView createImport(
+        String email, String source, String sourceKey, ImportCandidate candidate
+    ) {
+        UUID userId = accounts.findIdByEmail(email)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found"));
+        ImportRepository.CreatedImport created = imports.createOrGet(userId, source, sourceKey);
+        if (created.created()) {
+            imports.addDraft(created.id(), userId, candidate);
+        }
+        return get(email, created.id());
+    }
+
+    private EmailParser.ParsedMessage parseEmail(byte[] raw, HttpStatus invalidInputStatus) {
+        try {
+            return parser.parseEmail(raw);
+        } catch (IllegalArgumentException exception) {
+            throw new ResponseStatusException(invalidInputStatus, "The email could not be parsed");
+        }
+    }
+
+    private static void validateGmailToken(String accessToken) {
+        if (accessToken == null || accessToken.isBlank() || accessToken.length() > 4096) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A valid Gmail access token is required");
+        }
+    }
+
+    private static String safeMessageId(String messageId, byte[] raw) {
+        return messageId == null || messageId.length() > 320 ? sha256(raw) : messageId;
+    }
+
+    private static String sha256(byte[] value) {
+        try {
+            return java.util.HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value));
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("Message deduplication is unavailable", exception);
+        }
+    }
+
+    private static String choose(String preferred, String fallback) {
+        return preferred == null || preferred.isBlank() ? fallback : preferred.trim();
+    }
+}
