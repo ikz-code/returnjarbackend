@@ -1,11 +1,5 @@
 server:
   port: ${PORT:8080}
-  servlet:
-    session:
-      cookie:
-        http-only: true
-        same-site: lax
-        secure: ${RETURNS_SECURE_COOKIE:true}
 spring:
   application:
     name: returnjar-backend
@@ -15,6 +9,11 @@ spring:
     password: ${RETURNS_DB_PASSWORD:}
   flyway:
     enabled: true
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${SUPABASE_AUTH_ISSUER}
   servlet:
     multipart:
       max-file-size: 10MB
@@ -25,6 +24,11 @@ spring:
     init:
       mode: never
 returnjar:
+  supabase:
+    issuer: ${SUPABASE_AUTH_ISSUER}
+    jwk-set-uri: ${SUPABASE_JWKS_URL}
+  frontend:
+    origin: ${RETURNJAR_FRONTEND_ORIGIN:http://localhost:8788}
   email:
     domain: ${RETURNS_EMAIL_DOMAIN:}
     signing-key: ${RETURNS_EMAIL_SIGNING_KEY:}
