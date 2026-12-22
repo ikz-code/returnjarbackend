@@ -1,0 +1,46 @@
+name: Run database migrations
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  flyway-migrate:
+    name: Apply Flyway migrations to Supabase
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Validate database secrets
+        env:
+          RETURNS_DB_URL: ${{ secrets.RETURNS_DB_URL }}
+          RETURNS_DB_USERNAME: ${{ secrets.RETURNS_DB_USERNAME }}
+          RETURNS_DB_PASSWORD: ${{ secrets.RETURNS_DB_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for name in RETURNS_DB_URL RETURNS_DB_USERNAME RETURNS_DB_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing GitHub Actions secret: ${name}"
+              exit 1
+            fi
+          done
+
+      - name: Run Spring Boot startup so Flyway applies migrations
+        env:
+          RETURNS_DB_URL: ${{ secrets.RETURNS_DB_URL }}
+          RETURNS_DB_USERNAME: ${{ secrets.RETURNS_DB_USERNAME }}
+          RETURNS_DB_PASSWORD: ${{ secrets.RETURNS_DB_PASSWORD }}
+        run: |
+          mvn --batch-mode --no-transfer-progress -DskipTests spring-boot:run \
+            -Dspring-boot.run.arguments=--spring.main.web-application-type=none
