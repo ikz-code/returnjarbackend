@@ -1,102 +1,71 @@
 # ReturnJar backend
 
-This repository contains backend code only. It is a Java 21 / Spring Boot REST
-API backed by PostgreSQL; it does not contain frontend assets.
+This repository contains the Java 21 / Spring Boot REST API backed by PostgreSQL.
+
+## Authentication
+
+User registration, email/password sign-in, password recovery, and sign-out are
+handled by **Supabase Auth** in the frontend. The API is a stateless OAuth2
+resource server: every private request must include
+`Authorization: Bearer <Supabase access token>`.
+
+The API validates Supabase JWT signatures against the project's JWKS endpoint,
+checks the issuer, the `authenticated` audience and role, and requires a
+subject and email claim. It does not trust user-editable metadata for access
+control. The authenticated email claim is used only to resolve the matching
+application profile; return and import queries remain owner-scoped.
+
+Set these Railway environment variables:
+
+- `SUPABASE_AUTH_ISSUER=https://<project-ref>.supabase.co/auth/v1`
+- `SUPABASE_JWKS_URL=https://<project-ref>.supabase.co/auth/v1/.well-known/jwks.json`
+- `RETURNJAR_FRONTEND_ORIGIN=https://<your-cloudflare-pages-domain>`
+- `RETURNS_DB_URL`, `RETURNS_DB_USERNAME`, and `RETURNS_DB_PASSWORD`
+
+Use the Supabase **publishable** key in the browser client. Never place a
+Supabase secret or service-role key in Cloudflare Pages or any other frontend
+bundle.
+
+Flyway migration V2 links application profiles to `auth.users`, synchronizes
+profile email changes, and enables RLS on application tables. The backend
+connects through its trusted database credential; browser clients must not
+receive direct table grants. Do not grant the `anon` or `authenticated`
+database roles unrestricted access to these tables.
 
 ## Local development
 
 Prerequisites: Java 21, Maven 3.9+, PostgreSQL 17, and Tesseract OCR when
-processing screenshot imports.
+processing screenshot imports. For a local Supabase-backed auth flow, configure
+the issuer and JWKS URL for the Supabase project and use the corresponding
+database connection string.
 
-Set `RETURNS_DB_URL`, `RETURNS_DB_USERNAME`, and `RETURNS_DB_PASSWORD`. For
-local HTTP development, also set `RETURNS_SECURE_COOKIE=false`:
-
-```sh
-export RETURNS_DB_URL=jdbc:postgresql://localhost:5432/returnjar
-export RETURNS_DB_USERNAME=returnjar
-export RETURNS_DB_PASSWORD=your-local-database-password
-export RETURNS_SECURE_COOKIE=false
-mvn spring-boot:run
-```
-
-Flyway applies versioned schema migrations at startup. Run tests with:
+Run tests with:
 
 ```sh
-mvn test
+mvn verify
 ```
 
-The application exposes session-based account authentication, owner-scoped
-return tracking and timelines, retailer policy guidance, message/import review,
-Gmail search for user-selected messages, signed inbound email, and screenshot
-OCR. Email and screenshot imports are drafts; a shopper must review and approve
-them before a return is created. Gmail access tokens are supplied by the
-authenticated client for each request and are not persisted by this service.
-Gmail search follows every result page for the selected 30- or 60-day window. Selected messages are imported only when they contain return, refund, exchange, or RMA language and the parser identifies an item, order reference, or return deadline. This relevance check is not a retailer allowlist or proof that a sender is trusted; every draft still requires shopper review. The current policy endpoint returns only unverified general guidance, so retailer-specific sources must be curated before those areas are considered production-complete.
-
-## Package layout
-
-- `rest/` maps HTTP requests and responses.
-- `service/` contains account, return, import, and integration workflows.
-- `data/` owns PostgreSQL queries and repositories.
-- `model/` contains shared request, response, and domain records.
-- `config/` contains application and security configuration.
-
-Build a backend-only container image with:
-
-```sh
-cp .env.example .env
-# Set database credentials and a container-reachable RETURNS_DB_URL in .env.
-docker build -t returnjar-backend .
-docker run --rm --env-file .env -p 8080:8080 returnjar-backend
-```
-
-The database must be reachable from the container; `localhost` inside the
-container is not the host database.
-
-### Optional integrations
-
-Set `RETURNS_EMAIL_DOMAIN` and `RETURNS_EMAIL_SIGNING_KEY` to enable inbound
-email aliases. The configured worker must send
-`v1=<hex(HMAC-SHA256(key, timestamp + "." + alias + "." + rawBody))>` in
-`X-Returnjar-Signature` and the Unix timestamp in `X-Returnjar-Timestamp`.
-Requests outside the five-minute clock window are rejected. Set
-`RETURNS_TESSERACT_COMMAND` if the Tesseract executable is not named
-`tesseract`.
+Flyway applies versioned schema migrations at startup.
 
 ## API outline
 
-- `GET /api/auth/csrf`, `POST /api/auth/register`, `POST /api/auth/login`,
-  `POST /api/auth/logout`
+- `GET /api/auth/me` — protected current-account endpoint.
 - `GET /api/dashboard`, `/api/returns`, `/api/returns/{id}`, and
-  `POST /api/returns`; status changes use `PATCH /api/returns/{id}/status`
-- `GET /api/policies` and `GET /api/policies/{retailer}`
-- `POST /api/imports/paste`, `/api/imports/eml`, `/api/imports/screenshots`,
-  `/api/imports/gmail/search`, `/api/imports/gmail/import`, plus draft review
-  under `/api/imports/{id}`
-- Signed inbound mail is accepted at `POST /api/inbound/email/{alias}`
+  `POST /api/returns` — protected, owner-scoped return tracking.
+- `GET /api/policies` and `GET /api/policies/{retailer}` — public general
+  guidance.
+- `/api/imports/**` — protected email and screenshot import/review workflows.
+- `POST /api/inbound/email/{alias}` — signed inbound email webhook.
+- `GET /api/health` and `GET /api/health/db` — health checks.
 
-All state-changing browser requests require the CSRF token returned by
-`/api/auth/csrf`. Return updates require the current version to prevent
-overwriting another edit. Application queries scope data to the signed-in user.
-Login accepts form fields `email` and `password`; the API does not accept or
-persist Gmail access tokens.
+The API is stateless and does not issue its own login cookies or CSRF tokens.
+The frontend signs out by calling Supabase Auth's sign-out method. Gmail access
+tokens are supplied per request and are not persisted by this service.
 
 ## Branch strategy
 
 Use one short-lived branch per independently reviewable change, branched from
-`main`. Give every work branch a monotonically increasing, three-digit sequence
-number that is never reused in this repository:
-
-```text
-feature/001-backend-services
-fix/002-return-deadline-ordering
-docs/003-api-setup
-```
-
-Choose `feature/`, `fix/`, `docs/`, or `chore/` according to the change, then
-add the next sequence number and a short kebab-case description. Keep `main`
-deployable, use pull requests for integration, and delete merged work branches.
-The branch number identifies work history; it is not a release or API version.
+`main`. Keep `main` deployable and use pull requests for integration.
 
 ## Product constraints
 
