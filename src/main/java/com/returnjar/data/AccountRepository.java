@@ -14,11 +14,6 @@ public class AccountRepository {
         this.jdbc = jdbc;
     }
 
-    public void create(UUID id, String email, String passwordHash) {
-        jdbc.update("INSERT INTO app_users (id, email, password_hash) VALUES (?, ?, ?)",
-            id, email, passwordHash);
-    }
-
     public void createInbox(UUID userId, String address) {
         jdbc.update("INSERT INTO email_inboxes (id, user_id, alias_address) VALUES (?, ?, ?)",
             UUID.randomUUID(), userId, address);
@@ -35,12 +30,6 @@ public class AccountRepository {
                 rs.getObject("id", UUID.class),
                 rs.getString("email"),
                 rs.getString("alias_address")),
-            email).stream().findFirst();
-    }
-
-    public Optional<Credentials> findCredentialsByEmail(String email) {
-        return jdbc.query("SELECT email, password_hash FROM app_users WHERE email = ?",
-            (rs, rowNum) -> new Credentials(rs.getString("email"), rs.getString("password_hash")),
             email).stream().findFirst();
     }
 
@@ -64,5 +53,4 @@ public class AccountRepository {
     }
 
     public record AccountProfile(UUID id, String email, String inboxAddress) {}
-    public record Credentials(String email, String passwordHash) {}
 }
