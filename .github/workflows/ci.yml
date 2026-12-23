@@ -16,9 +16,28 @@ concurrency:
 
 jobs:
   verify:
-    name: Maven verify
+    name: Maven verify and PostgreSQL migration smoke test
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: returnjar
+          POSTGRES_USER: returnjar
+          POSTGRES_PASSWORD: returnjar-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U returnjar -d returnjar"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      RETURNS_DB_URL: jdbc:postgresql://localhost:5432/returnjar
+      RETURNS_DB_USERNAME: returnjar
+      RETURNS_DB_PASSWORD: returnjar-ci-only
+      RETURNS_SECURE_COOKIE: "false"
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -30,6 +49,10 @@ jobs:
           cache: maven
       - name: Verify with Maven
         run: mvn --batch-mode --no-transfer-progress verify
+      - name: Start application context and validate Flyway migrations
+        run: >-
+          mvn --batch-mode --no-transfer-progress -DskipTests spring-boot:run
+          -Dspring-boot.run.arguments=--spring.main.web-application-type=none
 
   container:
     name: Build container image
