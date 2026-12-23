@@ -11,8 +11,8 @@ spring:
     name: returnjar-backend
   datasource:
     url: ${SPRING_DATASOURCE_URL:${RETURNS_DB_URL:jdbc:postgresql://localhost:5432/returnjar}}
-    # Railway's explicit datasource username must take precedence.
-    username: ${SPRING_DATASOURCE_USERNAME:${RETURNS_DB_USERNAME:postgres.ldzunowpaqmdnobcebjo}}
+    # Require an explicit username from the environment. Do not fall back to a hard-coded value.
+    username: ${SPRING_DATASOURCE_USERNAME:${RETURNS_DB_USERNAME:}}
     password: ${SPRING_DATASOURCE_PASSWORD:${RETURNS_DB_PASSWORD:}}
   flyway:
     enabled: true
