@@ -24,15 +24,27 @@ public class DatasourceConfigurationDiagnostics
     @Override
     public void initialize(ConfigurableApplicationContext applicationContext) {
         Environment environment = applicationContext.getEnvironment();
-        String username = environment.getProperty("spring.datasource.username", "");
+
+        String springUsername = environment.getProperty("SPRING_DATASOURCE_USERNAME", "");
+        String returnsUsername = environment.getProperty("RETURNS_DB_USERNAME", "");
+        String resolvedUsername = environment.getProperty("spring.datasource.username", "");
+
         String url = environment.getProperty("spring.datasource.url", "");
         String password = environment.getProperty("spring.datasource.password", "");
-        Matcher hostMatcher = JDBC_HOST.matcher(url);
 
+        Matcher hostMatcher = JDBC_HOST.matcher(url);
         String jdbcHost = hostMatcher.find() ? hostMatcher.group(1) : "unresolved";
 
-        log.info("Datasource startup diagnostics: username='{}', jdbcHost='{}', passwordConfigured={}",
-                username.isBlank() ? "unresolved" : username,
+        log.info(
+                "Datasource startup diagnostics: "
+                        + "resolvedUsername='{}', "
+                        + "SPRING_DATASOURCE_USERNAME present={}, "
+                        + "RETURNS_DB_USERNAME present={}, "
+                        + "jdbcHost='{}', "
+                        + "passwordConfigured={}",
+                resolvedUsername.isBlank() ? "UNRESOLVED" : resolvedUsername,
+                !springUsername.isBlank(),
+                !returnsUsername.isBlank(),
                 jdbcHost,
                 !password.isBlank());
     }
