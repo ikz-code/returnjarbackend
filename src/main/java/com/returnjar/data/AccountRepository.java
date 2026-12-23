@@ -29,7 +29,7 @@ public class AccountRepository {
                 SELECT u.id, u.email, i.alias_address
                 FROM app_users u
                 LEFT JOIN email_inboxes i ON i.user_id = u.id
-                WHERE u.email = ?
+                WHERE lower(btrim(u.email)) = lower(btrim(?))
                 """,
             (rs, rowNum) -> new AccountProfile(
                 rs.getObject("id", UUID.class),
@@ -39,7 +39,7 @@ public class AccountRepository {
     }
 
     public Optional<Credentials> findCredentialsByEmail(String email) {
-        return jdbc.query("SELECT email, password_hash FROM app_users WHERE email = ?",
+        return jdbc.query("SELECT email, password_hash FROM app_users WHERE lower(btrim(email)) = lower(btrim(?))",
             (rs, rowNum) -> new Credentials(rs.getString("email"), rs.getString("password_hash")),
             email).stream().findFirst();
     }
