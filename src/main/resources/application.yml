@@ -10,9 +10,9 @@ spring:
   application:
     name: returnjar-backend
   datasource:
-    url: ${RETURNS_DB_URL:jdbc:postgresql://localhost:5432/returnjar}
-    username: ${RETURNS_DB_USERNAME:returnjar}
-    password: ${RETURNS_DB_PASSWORD:}
+    url: ${SPRING_DATASOURCE_URL:${RETURNS_DB_URL:jdbc:postgresql://localhost:5432/returnjar}}
+    username: ${SPRING_DATASOURCE_USERNAME:${RETURNS_DB_USERNAME:returnjar}}
+    password: ${SPRING_DATASOURCE_PASSWORD:${RETURNS_DB_PASSWORD:}}
   flyway:
     enabled: true
   servlet:
