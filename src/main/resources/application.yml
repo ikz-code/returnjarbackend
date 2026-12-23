@@ -11,7 +11,8 @@ spring:
     name: returnjar-backend
   datasource:
     url: ${SPRING_DATASOURCE_URL:${RETURNS_DB_URL:jdbc:postgresql://localhost:5432/returnjar}}
-    username: ${SPRING_DATASOURCE_USERNAME:${RETURNS_DB_USERNAME:returnjar}}
+    # Prefer the explicit Supabase pooler identity; retain legacy names for compatibility.
+    username: ${SUPABASE_DB_USERNAME:${SPRING_DATASOURCE_USERNAME:${RETURNS_DB_USERNAME:postgres.ldzunowpaqmdnobcebjo}}}
     password: ${SPRING_DATASOURCE_PASSWORD:${RETURNS_DB_PASSWORD:}}
   flyway:
     enabled: true
