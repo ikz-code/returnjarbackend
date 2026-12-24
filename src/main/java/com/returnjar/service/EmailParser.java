@@ -83,6 +83,8 @@ public class EmailParser {
             "([A-Z]{3,9}\\s+\\d{1,2},?\\s+\\d{4}|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}/\\d{1,2}/\\d{2,4})");
     private static final Pattern AMOUNT = Pattern.compile("(?<![A-Z\\w])\\$\\s*(\\d{1,7}(?:,\\d{3})*(?:\\.\\d{2})?)");
     private static final Pattern RETURN_CONTEXT = Pattern.compile("(?i)\\b(return|refund|exchange|rma)\\b");
+    private static final Pattern ORDER_CONTEXT = Pattern.compile(
+        "(?i)\\b(order confirmation|order receipt|purchase confirmation|your order|order number|order #)\\b");
     private static final List<DateTimeFormatter> DATE_FORMATS = List.of(
         DateTimeFormatter.ofPattern("MMMM d, uuuu", Locale.US),
         DateTimeFormatter.ofPattern("MMMM d uuuu", Locale.US),
@@ -102,7 +104,9 @@ public class EmailParser {
             String body = extractText(message);
             String content = ((subject == null ? "" : subject) + "\n" + body);
             boolean returnRelated = RETURN_CONTEXT.matcher(content).find();
-            return new ParsedMessage(parseText(body, sender, subject), message.getMessageID(), sender, subject, returnRelated);
+            boolean orderRelated = ORDER_CONTEXT.matcher(content).find();
+            return new ParsedMessage(
+                parseText(body, sender, subject), message.getMessageID(), sender, subject, returnRelated, orderRelated);
         } catch (MessagingException | IOException exception) {
             throw new IllegalArgumentException("The email could not be parsed", exception);
         }
@@ -200,5 +204,8 @@ public class EmailParser {
         return Character.toUpperCase(label.charAt(0)) + label.substring(1);
     }
 
-    public record ParsedMessage(ImportCandidate candidate, String messageId, String sender, String subject, boolean returnRelated) {}
+    public record ParsedMessage(
+        ImportCandidate candidate, String messageId, String sender, String subject,
+        boolean returnRelated, boolean orderRelated
+    ) {}
 }
