@@ -24,6 +24,15 @@ public class AccountRepository {
             UUID.randomUUID(), userId, address);
     }
 
+    public void createInboxIfMissing(UUID userId, String address) {
+        jdbc.update("""
+                INSERT INTO email_inboxes (id, user_id, alias_address)
+                VALUES (?, ?, ?)
+                ON CONFLICT (user_id) DO NOTHING
+                """,
+            UUID.randomUUID(), userId, address);
+    }
+
     public Optional<AccountProfile> findProfileByEmail(String email) {
         return jdbc.query("""
                 SELECT u.id, u.email, i.alias_address
