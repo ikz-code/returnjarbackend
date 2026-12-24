@@ -1,0 +1,9 @@
+name = "returnjar-email-forwarder"
+main = "src/index.js"
+compatibility_date = "2026-12-24"
+workers_dev = false
+
+# Configure these as encrypted Worker secrets / variables in Cloudflare:
+# RETURNJAR_API_URL
+# RETURNJAR_EMAIL_DOMAIN
+# RETURNJAR_EMAIL_SIGNING_KEY
