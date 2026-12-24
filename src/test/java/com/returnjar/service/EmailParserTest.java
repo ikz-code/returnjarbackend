@@ -42,6 +42,15 @@ class EmailParserTest {
     }
 
     @Test
+    void detectsKnownRetailerInScreenshotTextWithoutExplicitRetailerLabel() {
+        ImportCandidate candidate = parser.parseText(
+            "Your Target order is ready\nItem: Storage bins\nOrder number: TG-12345", null, null);
+
+        assertEquals("Target", candidate.retailer());
+        assertEquals("Storage bins", candidate.itemName());
+    }
+
+    @Test
     void parsesTextFromEmlWithoutPersistingRawMessage() {
         byte[] raw = """
             From: returns@northwind.example
