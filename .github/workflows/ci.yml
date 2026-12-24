@@ -46,3 +46,17 @@ jobs:
           context: .
           push: false
           tags: returnjar-backend:ci
+
+  email-worker:
+    name: Validate Cloudflare email worker
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check worker JavaScript syntax
+        run: node --check cloudflare/email-worker/src/index.js
