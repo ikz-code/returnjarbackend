@@ -52,4 +52,21 @@ class AccountServiceTest {
         assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
         verify(accounts, never()).createInbox(any(), any());
     }
+    @Test
+    void provisionsForwardingAddressForExistingAccountWhenDomainIsConfigured() {
+        var userId = java.util.UUID.randomUUID();
+        var existing = new AccountRepository.AccountProfile(userId, "shopper@example.com", null);
+        var provisioned = new AccountRepository.AccountProfile(
+            userId, "shopper@example.com", "random_alias_1234567890@returnjar.com");
+        when(accounts.findProfileByEmail("shopper@example.com"))
+            .thenReturn(java.util.Optional.of(existing), java.util.Optional.of(provisioned));
+
+        AccountService service = new AccountService(accounts, passwordEncoder, "returnjar.com");
+
+        var account = service.getAccount("SHOPPER@example.com");
+
+        assertEquals("random_alias_1234567890@returnjar.com", account.inboxAddress());
+        verify(accounts).createInboxIfMissing(eq(userId), any());
+    }
+
 }
