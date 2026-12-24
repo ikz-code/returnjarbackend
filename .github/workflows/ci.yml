@@ -49,10 +49,31 @@ jobs:
           cache: maven
       - name: Verify with Maven
         run: mvn --batch-mode --no-transfer-progress verify
-      - name: Start application context and validate Flyway migrations
-        run: >-
-          mvn --batch-mode --no-transfer-progress -DskipTests spring-boot:run
-          -Dspring-boot.run.arguments=--spring.main.web-application-type=none
+      - name: Start web application and validate Flyway migrations
+        shell: bash
+        run: |
+          set -euo pipefail
+          mvn --batch-mode --no-transfer-progress -DskipTests spring-boot:run \
+            -Dspring-boot.run.arguments=--server.port=0 > /tmp/returnjar-smoke.log 2>&1 &
+          app_pid=$!
+          for attempt in $(seq 1 60); do
+            if grep -q 'Started ReturnJarApplication' /tmp/returnjar-smoke.log; then
+              kill "$app_pid" || true
+              wait "$app_pid" || true
+              cat /tmp/returnjar-smoke.log
+              exit 0
+            fi
+            if ! kill -0 "$app_pid" 2>/dev/null; then
+              cat /tmp/returnjar-smoke.log
+              exit 1
+            fi
+            sleep 2
+          done
+          cat /tmp/returnjar-smoke.log
+          kill "$app_pid" || true
+          wait "$app_pid" || true
+          echo "Application did not report successful startup within 120 seconds."
+          exit 1
 
   container:
     name: Build container image
