@@ -42,12 +42,14 @@ public class ImportRepository {
     }
 
     public void addDraft(UUID importId, UUID userId, ImportCandidate candidate) {
+        String retailer = candidate.retailer() == null || candidate.retailer().isBlank()
+            ? "Unknown retailer" : candidate.retailer().trim();
         jdbc.update("""
             INSERT INTO email_import_items
                 (id, import_id, user_id, retailer, item_name, order_reference,
                  return_deadline, refund_amount, currency, confidence)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """, UUID.randomUUID(), importId, userId, candidate.retailer(), candidate.itemName(),
+            """, UUID.randomUUID(), importId, userId, retailer, candidate.itemName(),
             candidate.orderReference(), candidate.returnDeadline(), candidate.refundAmount(),
             candidate.currency(), candidate.confidence());
     }
