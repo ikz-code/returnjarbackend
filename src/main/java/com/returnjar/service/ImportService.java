@@ -50,7 +50,8 @@ public class ImportService {
         if (text == null || text.isBlank() || text.length() > 25_000) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Text must contain between 1 and 25000 characters");
         }
-        return createImport(email, "PASTE", null, parser.parseText(text, null, null));
+        return createImport(email, "PASTE", sha256(text.getBytes(java.nio.charset.StandardCharsets.UTF_8)),
+            parser.parseText(text, null, null));
     }
 
     @Transactional
@@ -68,7 +69,7 @@ public class ImportService {
         if (text.isBlank()) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "No readable text was found in the screenshot");
         }
-        return createImport(email, "SCREENSHOT", null, parser.parseText(text, null, null));
+        return createImport(email, "SCREENSHOT", sha256(image), parser.parseText(text, null, null));
     }
 
     public List<GmailMessageView> searchGmail(String accessToken, Integer requestedDays) {
