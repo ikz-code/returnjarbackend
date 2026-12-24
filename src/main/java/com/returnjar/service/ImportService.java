@@ -105,7 +105,7 @@ public class ImportService {
     @Transactional
     public ImportView importForwarded(String alias, byte[] raw) {
         EmailParser.ParsedMessage message = parseEmail(raw, HttpStatus.BAD_REQUEST);
-        if (!message.returnRelated()
+        if (!(message.returnRelated() || message.orderRelated())
             || (message.candidate().itemName() == null
                 && message.candidate().orderReference() == null
                 && message.candidate().returnDeadline() == null)) {
