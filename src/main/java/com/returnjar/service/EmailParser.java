@@ -23,6 +23,58 @@ import java.util.regex.Pattern;
 @Component
 public class EmailParser {
     private static final Pattern RETAILER = Pattern.compile("(?im)^\\s*retailer\\s*:\\s*(.{1,160})\\s*$");
+    private static final List<String> KNOWN_RETAILERS = List.of(
+        "Amazon",
+        "Walmart",
+        "eBay",
+        "Target",
+        "Best Buy",
+        "Costco",
+        "Sam's Club",
+        "Home Depot",
+        "Lowe's",
+        "Macy's",
+        "Kohl's",
+        "Nordstrom",
+        "Nordstrom Rack",
+        "TJ Maxx",
+        "Marshalls",
+        "Ross",
+        "Burlington",
+        "JCPenney",
+        "Dillard's",
+        "Neiman Marcus",
+        "Saks Fifth Avenue",
+        "Bloomingdale's",
+        "Gap",
+        "Old Navy",
+        "Banana Republic",
+        "Athleta",
+        "Nike",
+        "Adidas",
+        "Foot Locker",
+        "Dick's Sporting Goods",
+        "REI",
+        "Patagonia",
+        "Lululemon",
+        "Sephora",
+        "Ulta Beauty",
+        "Bath & Body Works",
+        "Victoria's Secret",
+        "IKEA",
+        "Wayfair",
+        "Chewy",
+        "Petco",
+        "PetSmart",
+        "Etsy",
+        "Temu",
+        "Shein",
+        "AliExpress",
+        "Apple",
+        "Samsung",
+        "Dell",
+        "HP"
+    );
     private static final Pattern ITEM = Pattern.compile("(?im)^\\s*(?:item|item name|product)\\s*:\\s*(.{1,240})\\s*$");
     private static final Pattern ORDER = Pattern.compile(
         "(?i)\\b(?:order(?:\\s+(?:number|no\\.?))?|order\\s*#)\\s*[:#-]?\\s*([A-Z0-9][A-Z0-9-]{4,39})\\b");
@@ -61,6 +113,9 @@ public class EmailParser {
         String retailer = match(RETAILER, content);
         if (retailer == null) {
             retailer = retailerFromSender(sender);
+        }
+        if (retailer == null) {
+            retailer = retailerFromContent(content);
         }
         String item = match(ITEM, content);
         String orderReference = match(ORDER, content);
@@ -109,6 +164,17 @@ public class EmailParser {
                 return LocalDate.parse(normalized, formatter);
             } catch (DateTimeParseException ignored) {
                 // Try the next explicit format.
+            }
+        }
+        return null;
+    }
+
+    private static String retailerFromContent(String content) {
+        for (String retailer : KNOWN_RETAILERS) {
+            Pattern name = Pattern.compile(
+                "(?i)(?<![\\p{L}\\p{N}])" + Pattern.quote(retailer) + "(?![\\p{L}\\p{N}])");
+            if (name.matcher(content).find()) {
+                return retailer;
             }
         }
         return null;
