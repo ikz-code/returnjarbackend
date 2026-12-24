@@ -48,18 +48,28 @@ public class AccountService {
 
         String inboxAddress = null;
         if (!emailDomain.isBlank()) {
-            byte[] aliasBytes = new byte[18];
-            random.nextBytes(aliasBytes);
-            String alias = Base64.getUrlEncoder().withoutPadding().encodeToString(aliasBytes);
-            inboxAddress = alias + "@" + emailDomain;
+            inboxAddress = newInboxAddress();
             accounts.createInbox(userId, inboxAddress);
         }
         return new AccountView(normalizedEmail, inboxAddress);
     }
 
+    @Transactional
     public AccountView getAccount(String email) {
-        return accounts.findProfileByEmail(email.toLowerCase(Locale.ROOT))
-            .map(account -> new AccountView(account.email(), account.inboxAddress()))
+        String normalizedEmail = email.trim().toLowerCase(Locale.ROOT);
+        AccountRepository.AccountProfile account = accounts.findProfileByEmail(normalizedEmail)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found"));
+        if (account.inboxAddress() == null && !emailDomain.isBlank()) {
+            accounts.createInboxIfMissing(account.id(), newInboxAddress());
+            account = accounts.findProfileByEmail(normalizedEmail)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found"));
+        }
+        return new AccountView(account.email(), account.inboxAddress());
+    }
+
+    private String newInboxAddress() {
+        byte[] aliasBytes = new byte[18];
+        random.nextBytes(aliasBytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(aliasBytes) + "@" + emailDomain;
     }
 }

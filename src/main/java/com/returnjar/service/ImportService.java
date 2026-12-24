@@ -104,9 +104,16 @@ public class ImportService {
 
     @Transactional
     public ImportView importForwarded(String alias, byte[] raw) {
+        EmailParser.ParsedMessage message = parseEmail(raw, HttpStatus.BAD_REQUEST);
+        if (!(message.returnRelated() || message.orderRelated())
+            || (message.candidate().itemName() == null
+                && message.candidate().orderReference() == null
+                && message.candidate().returnDeadline() == null)) {
+            throw new ResponseStatusException(
+                HttpStatus.UNPROCESSABLE_ENTITY, "Forwarded email does not contain recognizable return details");
+        }
         AccountRepository.AccountProfile account = accounts.findByInboxAlias(alias)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Inbox alias not found"));
-        EmailParser.ParsedMessage message = parseEmail(raw, HttpStatus.BAD_REQUEST);
         return createImport(account.email(), "FORWARDED", safeMessageId(message.messageId(), raw), message.candidate());
     }
 

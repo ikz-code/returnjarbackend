@@ -40,4 +40,51 @@ class ImportServiceTest {
         assertEquals(HttpStatus.UNPROCESSABLE_ENTITY, error.getStatusCode());
         verifyNoInteractions(accounts, imports);
     }
+    @Test
+    void rejectsForwardedEmailWithoutReturnContextBeforeLookingUpAlias() {
+        AccountRepository accounts = mock(AccountRepository.class);
+        ImportRepository imports = mock(ImportRepository.class);
+        byte[] raw = """
+            From: orders@amazon.com
+            Subject: Weekly store newsletter
+            Content-Type: text/plain; charset=UTF-8
+
+            Item: Running shoes
+            """.getBytes(StandardCharsets.UTF_8);
+        ImportService service = new ImportService(
+            accounts, imports, new EmailParser(), mock(OcrService.class),
+            mock(GmailClient.class), mock(ReturnService.class));
+
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+            () -> service.importForwarded("valid_alias_123", raw));
+
+        assertEquals(HttpStatus.UNPROCESSABLE_ENTITY, error.getStatusCode());
+        verifyNoInteractions(accounts, imports);
+    }
+
+
+    @Test
+    void acceptsOrderConfirmationWithoutExplicitReturnWordForForwardedImport() {
+        AccountRepository accounts = mock(AccountRepository.class);
+        ImportRepository imports = mock(ImportRepository.class);
+        byte[] raw = """
+            From: orders@amazon.com
+            Subject: Your order confirmation
+            Content-Type: text/plain; charset=UTF-8
+
+            Item: Running shoes
+            Order number: 12345
+            """.getBytes(StandardCharsets.UTF_8);
+        when(accounts.findByInboxAlias("valid_alias_123")).thenReturn(java.util.Optional.empty());
+        ImportService service = new ImportService(
+            accounts, imports, new EmailParser(), mock(OcrService.class),
+            mock(GmailClient.class), mock(ReturnService.class));
+
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+            () -> service.importForwarded("valid_alias_123", raw));
+
+        assertEquals(HttpStatus.NOT_FOUND, error.getStatusCode());
+        org.mockito.Mockito.verify(accounts).findByInboxAlias("valid_alias_123");
+        verifyNoInteractions(imports);
+    }
 }
