@@ -27,6 +27,9 @@ spring:
           connectiontimeout: 10000
           timeout: 10000
           writetimeout: 10000
+          ssl:
+            enable: ${RETURNS_SMTP_SSL:false}
+            checkserveridentity: true
           starttls:
             enable: ${RETURNS_SMTP_STARTTLS:true}
   servlet:
