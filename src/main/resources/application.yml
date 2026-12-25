@@ -24,6 +24,9 @@ spring:
       mail:
         smtp:
           auth: ${RETURNS_SMTP_AUTH:true}
+          connectiontimeout: 10000
+          timeout: 10000
+          writetimeout: 10000
           starttls:
             enable: ${RETURNS_SMTP_STARTTLS:true}
   servlet:
