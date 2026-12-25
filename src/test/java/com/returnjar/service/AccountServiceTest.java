@@ -39,6 +39,20 @@ class AccountServiceTest {
     }
 
     @Test
+    void registrationCreatesOneLowercaseForwardingAddressForTheAccount() {
+        when(passwordEncoder.encode("StrongPass123!")).thenReturn("hashed");
+
+        AccountService service = new AccountService(accounts, passwordEncoder, "returnjar.com");
+
+        var account = service.register("shopper@example.com", "StrongPass123!");
+
+        assertEquals("shopper@example.com", account.email());
+        org.junit.jupiter.api.Assertions.assertTrue(
+            account.inboxAddress().matches("[0-9a-f]{36}@returnjar\\.com"));
+        verify(accounts).createInbox(any(), eq(account.inboxAddress()));
+    }
+
+    @Test
     void duplicateEmailIsReportedAsConflict() {
         when(passwordEncoder.encode("StrongPass123!")).thenReturn("hashed");
         org.mockito.Mockito.doThrow(new DuplicateKeyException("duplicate"))
@@ -52,6 +66,26 @@ class AccountServiceTest {
         assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
         verify(accounts, never()).createInbox(any(), any());
     }
+
+    @Test
+    void returnsTheExistingForwardingAddressWithoutGeneratingAnotherOne() {
+        var userId = java.util.UUID.randomUUID();
+        var stableAddress = "0123456789abcdef0123456789abcdef0123@returnjar.com";
+        var existing = new AccountRepository.AccountProfile(userId, "shopper@example.com", stableAddress);
+        when(accounts.findProfileByEmail("shopper@example.com"))
+            .thenReturn(java.util.Optional.of(existing));
+
+        AccountService service = new AccountService(accounts, passwordEncoder, "returnjar.com");
+
+        var first = service.getAccount("SHOPPER@example.com");
+        var second = service.getAccount("shopper@example.com");
+
+        assertEquals(stableAddress, first.inboxAddress());
+        assertEquals(stableAddress, second.inboxAddress());
+        verify(accounts, never()).createInbox(any(), any());
+        verify(accounts, never()).createInboxIfMissing(any(), any());
+    }
+
     @Test
     void provisionsForwardingAddressForExistingAccountWhenDomainIsConfigured() {
         var userId = java.util.UUID.randomUUID();
@@ -68,5 +102,4 @@ class AccountServiceTest {
         assertEquals("random_alias_1234567890@returnjar.com", account.inboxAddress());
         verify(accounts).createInboxIfMissing(eq(userId), any());
     }
-
 }
