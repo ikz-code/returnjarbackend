@@ -37,7 +37,7 @@ public class ReturnRepository {
         }
         return jdbc.query("""
                 SELECT id FROM orders
-                WHERE user_id = ? AND lower(retailer) = lower(?) AND order_reference = ?
+                WHERE user_id = ? AND lower(trim(retailer)) = lower(trim(?)) AND lower(trim(order_reference)) = lower(trim(?))
                 ORDER BY created_at DESC LIMIT 1
                 """,
             (rs, rowNum) -> rs.getObject("id", UUID.class),
