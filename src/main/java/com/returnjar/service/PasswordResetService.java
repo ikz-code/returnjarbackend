@@ -28,9 +28,6 @@ import java.util.UUID;
 @Service
 public class PasswordResetService {
     private static final Duration TOKEN_LIFETIME = Duration.ofMinutes(30);
-    private static final String ACCEPTED_MESSAGE =
-        "If an account exists for that email, a password reset link will be sent.";
-
     private final AccountRepository accounts;
     private final PasswordResetTokenRepository tokens;
     private final PasswordEncoder passwordEncoder;
