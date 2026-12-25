@@ -16,9 +16,28 @@ concurrency:
 
 jobs:
   verify:
-    name: Maven verify
+    name: Maven verify and PostgreSQL migration smoke test
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: returnjar
+          POSTGRES_USER: returnjar
+          POSTGRES_PASSWORD: returnjar-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U returnjar -d returnjar"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      RETURNS_DB_URL: jdbc:postgresql://localhost:5432/returnjar
+      RETURNS_DB_USERNAME: returnjar
+      RETURNS_DB_PASSWORD: returnjar-ci-only
+      RETURNS_SECURE_COOKIE: "false"
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -30,6 +49,31 @@ jobs:
           cache: maven
       - name: Verify with Maven
         run: mvn --batch-mode --no-transfer-progress verify
+      - name: Start web application and validate Flyway migrations
+        shell: bash
+        run: |
+          set -euo pipefail
+          mvn --batch-mode --no-transfer-progress -DskipTests spring-boot:run \
+            -Dspring-boot.run.arguments=--server.port=0 > /tmp/returnjar-smoke.log 2>&1 &
+          app_pid=$!
+          for attempt in $(seq 1 60); do
+            if grep -q 'Started ReturnJarApplication' /tmp/returnjar-smoke.log; then
+              kill "$app_pid" || true
+              wait "$app_pid" || true
+              cat /tmp/returnjar-smoke.log
+              exit 0
+            fi
+            if ! kill -0 "$app_pid" 2>/dev/null; then
+              cat /tmp/returnjar-smoke.log
+              exit 1
+            fi
+            sleep 2
+          done
+          cat /tmp/returnjar-smoke.log
+          kill "$app_pid" || true
+          wait "$app_pid" || true
+          echo "Application did not report successful startup within 120 seconds."
+          exit 1
 
   container:
     name: Build container image
