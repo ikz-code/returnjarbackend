@@ -11,11 +11,21 @@ spring:
     name: returnjar-backend
   datasource:
     url: ${SPRING_DATASOURCE_URL:${RETURNS_DB_URL:jdbc:postgresql://localhost:5432/returnjar}}
-    # Require an explicit username from the environment. Do not fall back to a hard-coded value.
     username: ${SPRING_DATASOURCE_USERNAME:${RETURNS_DB_USERNAME:}}
     password: ${SPRING_DATASOURCE_PASSWORD:${RETURNS_DB_PASSWORD:}}
   flyway:
     enabled: true
+  mail:
+    host: ${RETURNS_SMTP_HOST:}
+    port: ${RETURNS_SMTP_PORT:587}
+    username: ${RETURNS_SMTP_USERNAME:}
+    password: ${RETURNS_SMTP_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: ${RETURNS_SMTP_AUTH:true}
+          starttls:
+            enable: ${RETURNS_SMTP_STARTTLS:true}
   servlet:
     multipart:
       max-file-size: 10MB
@@ -29,6 +39,9 @@ returnjar:
   email:
     domain: ${RETURNS_EMAIL_DOMAIN:}
     signing-key: ${RETURNS_EMAIL_SIGNING_KEY:}
+  auth:
+    password-reset-url: ${RETURNS_PASSWORD_RESET_URL:https://returnjar.com/app/}
+    mail-from: ${RETURNS_MAIL_FROM:no-reply@returnjar.com}
   ocr:
     command: ${RETURNS_TESSERACT_COMMAND:tesseract}
     timeout-seconds: 15

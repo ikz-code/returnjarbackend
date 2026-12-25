@@ -53,6 +53,10 @@ public class AccountRepository {
             email).stream().findFirst();
     }
 
+    public void updatePasswordHash(UUID userId, String passwordHash) {
+        jdbc.update("UPDATE app_users SET password_hash = ? WHERE id = ?", passwordHash, userId);
+    }
+
     public Optional<UUID> findIdByEmail(String email) {
         return jdbc.query("SELECT id FROM app_users WHERE email = ?",
             (rs, rowNum) -> rs.getObject("id", UUID.class), email).stream().findFirst();
