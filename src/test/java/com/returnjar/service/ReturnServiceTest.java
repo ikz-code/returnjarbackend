@@ -106,4 +106,52 @@ class ReturnServiceTest {
             org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.eq("USD"));
     }
 
+
+    @Test
+    void rejectsAnOrderDateInTheFutureBeforeWritingAnything() {
+        AccountRepository accounts = mock(AccountRepository.class);
+        ReturnRepository returns = mock(ReturnRepository.class);
+        ReturnService service = new ReturnService(accounts, returns);
+        CreateReturnRequest request = new CreateReturnRequest(
+            "Amazon", "Headphones", "ORDER-FUTURE",
+            LocalDate.now().plusDays(1), null, null, null, "USD");
+
+        ResponseStatusException error = assertThrows(
+            ResponseStatusException.class,
+            () -> service.create("shopper@example.test", request));
+
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+        assertEquals("Order date cannot be in the future", error.getReason());
+        verifyNoInteractions(accounts, returns);
+    }
+
+    @Test
+    void acceptsAnOrderDateOfToday() {
+        AccountRepository accounts = mock(AccountRepository.class);
+        ReturnRepository returns = mock(ReturnRepository.class);
+        ReturnService service = new ReturnService(accounts, returns);
+        UUID userId = UUID.randomUUID();
+        UUID orderId = UUID.randomUUID();
+        UUID returnId = UUID.randomUUID();
+        LocalDate today = LocalDate.now();
+        CreateReturnRequest request = new CreateReturnRequest(
+            "Amazon", "Headphones", "ORDER-TODAY",
+            today, null, null, null, "USD");
+        ReturnView created = new ReturnView(
+            returnId, "Amazon", "Headphones", "ORDER-TODAY",
+            today, ReturnStatus.TO_RETURN, null, null, true,
+            null, "USD", false, 1L, Instant.now(), Instant.now());
+
+        when(accounts.findIdByEmail("shopper@example.test")).thenReturn(Optional.of(userId));
+        when(returns.findOrderId(userId, "Amazon", "ORDER-TODAY")).thenReturn(Optional.of(orderId));
+        when(returns.findExistingItem(userId, orderId, "Headphones")).thenReturn(Optional.empty());
+        when(returns.findByOwner("shopper@example.test", returnId)).thenReturn(Optional.of(created));
+
+        ReturnView result = service.create("shopper@example.test", request);
+
+        assertEquals(returnId, result.id());
+        verify(returns).createOrder(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq(userId),
+            org.mockito.ArgumentMatchers.eq("Amazon"), org.mockito.ArgumentMatchers.eq("ORDER-TODAY"),
+            org.mockito.ArgumentMatchers.eq(today));
+    }
 }
