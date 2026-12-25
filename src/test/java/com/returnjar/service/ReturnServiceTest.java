@@ -95,7 +95,7 @@ class ReturnServiceTest {
         when(accounts.findIdByEmail("shopper@example.test")).thenReturn(Optional.of(userId));
         when(returns.findOrderId(userId, "Amazon", "ORDER-12345")).thenReturn(Optional.of(orderId));
         when(returns.findExistingItem(userId, orderId, "Phone case")).thenReturn(Optional.empty());
-        when(returns.findByOwner("shopper@example.test", org.mockito.ArgumentMatchers.any(UUID.class))).thenReturn(Optional.of(created));
+        when(returns.findByOwner(org.mockito.ArgumentMatchers.eq("shopper@example.test"), org.mockito.ArgumentMatchers.any(UUID.class))).thenReturn(Optional.of(created));
 
         ReturnView result = service.create("shopper@example.test", request);
 
