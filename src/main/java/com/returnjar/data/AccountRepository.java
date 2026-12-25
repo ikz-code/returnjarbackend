@@ -67,7 +67,7 @@ public class AccountRepository {
                 SELECT u.id, u.email, i.alias_address
                 FROM email_inboxes i
                 JOIN app_users u ON u.id = i.user_id
-                WHERE split_part(i.alias_address, '@', 1) = ?
+                WHERE lower(split_part(i.alias_address, '@', 1)) = lower(?)
                 """,
             (rs, rowNum) -> new AccountProfile(
                 rs.getObject("id", UUID.class),
