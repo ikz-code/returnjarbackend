@@ -31,7 +31,13 @@ Gmail search for user-selected messages, signed inbound email, and screenshot
 OCR. Email and screenshot imports are drafts; a shopper must review and approve
 them before a return is created. Gmail access tokens are supplied by the
 authenticated client for each request and are not persisted by this service.
-Gmail search follows every result page for the selected 30- or 60-day window. Selected messages are imported only when they contain return, refund, exchange, or RMA language and the parser identifies an item, order reference, or return deadline. This relevance check is not a retailer allowlist or proof that a sender is trusted; every draft still requires shopper review. The current policy endpoint returns only unverified general guidance, so retailer-specific sources must be curated before those areas are considered production-complete.
+Gmail search follows every result page for the selected 30- or 60-day window. Selected
+messages are imported only when they contain return, refund, exchange, or RMA
+language and the parser identifies an item, order reference, or return deadline.
+This relevance check is not a retailer allowlist or proof that a sender is
+trusted; every draft still requires shopper review. The current policy endpoint
+returns only unverified general guidance, so retailer-specific sources must be
+curated before those areas are considered production-complete.
 
 ## Package layout
 
@@ -63,18 +69,29 @@ Requests outside the five-minute clock window are rejected. Set
 `RETURNS_TESSERACT_COMMAND` if the Tesseract executable is not named
 `tesseract`.
 
-
 ### Password reset email
 
 Configure the SMTP settings below in the backend deployment environment to send
 password-reset links. Do not commit credentials. Reset tokens are random, stored
 only as SHA-256 hashes, expire after 30 minutes, and can be used once.
 
-- `RETURNS_SMTP_HOST`, `RETURNS_SMTP_PORT` (normally 587)
+- `RETURNS_SMTP_HOST`, `RETURNS_SMTP_PORT`
 - `RETURNS_SMTP_USERNAME`, `RETURNS_SMTP_PASSWORD`
-- `RETURNS_SMTP_AUTH`, `RETURNS_SMTP_STARTTLS`
+- `RETURNS_SMTP_AUTH`, `RETURNS_SMTP_STARTTLS`, `RETURNS_SMTP_SSL`
 - `RETURNS_MAIL_FROM` (verified sender address)
 - `RETURNS_PASSWORD_RESET_URL` (default `https://returnjar.com/app/`)
+
+For Cloudflare Email Sending SMTP, use `smtp.mx.cloudflare.net:465`, username
+`api_token`, `RETURNS_SMTP_SSL=true`, `RETURNS_SMTP_STARTTLS=false`, and a
+`RETURNS_MAIL_FROM` address on the onboarded sending domain (for example,
+`no-reply@mail.returnjar.com`). Set `RETURNS_SMTP_PASSWORD` to a Cloudflare
+API token with Email Sending: Edit permission. Store that token only as a
+Railway secret; never commit it or paste it into chat. On the Workers Free plan,
+Cloudflare only sends to verified destination addresses. Sending reset emails
+to arbitrary customer addresses requires Workers Paid.
+
+SMTP connection, read, and write operations have 10-second timeouts so a mail
+provider outage cannot leave the browser request hanging indefinitely.
 
 The browser posts to `POST /api/auth/password-reset`; the reset page submits
 the token and new password to `POST /api/auth/password-reset/confirm`. Both
@@ -125,4 +142,6 @@ an order confirmation. Automated retailer order lookup is out of scope.
 
 ## Contribution workflow
 
-All work across ReturnJar repositories uses one shared, project-wide issue and branch sequence. See [docs/BRANCHING.md](docs/BRANCHING.md) before creating an issue, branch, or pull request.
+All work across ReturnJar repositories uses one shared, project-wide issue and
+branch sequence. See [docs/BRANCHING.md](docs/BRANCHING.md) before creating an
+issue, branch, or pull request.
