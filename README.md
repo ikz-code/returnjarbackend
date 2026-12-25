@@ -103,3 +103,7 @@ The branch number identifies work history; it is not a release or API version.
 Return deadlines from email or OCR are unconfirmed candidates until reviewed.
 Retailer guidance is informational and must not override the deadline shown in
 an order confirmation. Automated retailer order lookup is out of scope.
+
+## Contribution workflow
+
+All work across ReturnJar repositories uses one shared, project-wide issue and branch sequence. See [docs/BRANCHING.md](docs/BRANCHING.md) before creating an issue, branch, or pull request.
