@@ -10,9 +10,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.security.SecureRandom;
 import java.nio.charset.StandardCharsets;
-import java.util.Base64;
+import java.security.SecureRandom;
+import java.util.HexFormat;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -70,6 +70,7 @@ public class AccountService {
     private String newInboxAddress() {
         byte[] aliasBytes = new byte[18];
         random.nextBytes(aliasBytes);
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(aliasBytes) + "@" + emailDomain;
+        // Lowercase hex avoids case-folding problems in email-routing systems.
+        return HexFormat.of().formatHex(aliasBytes) + "@" + emailDomain;
     }
 }
