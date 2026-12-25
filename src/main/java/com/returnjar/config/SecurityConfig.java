@@ -33,7 +33,8 @@ public class SecurityConfig {
                 .ignoringRequestMatchers("/api/inbound/**"))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(
-                    "/api/auth/csrf", "/api/auth/register", "/api/auth/password-reset",\n                    "/api/auth/password-reset/confirm", "/api/inbound/**",
+                    "/api/auth/csrf", "/api/auth/register", "/api/auth/password-reset",
+                    "/api/auth/password-reset/confirm", "/api/inbound/**",
                     "/api/health", "/api/health/db"
                 ).permitAll()
                 .anyRequest().authenticated())
