@@ -4,6 +4,8 @@ import com.returnjar.data.AccountRepository;
 import com.returnjar.data.PasswordResetTokenRepository;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -27,6 +29,7 @@ import java.util.UUID;
 
 @Service
 public class PasswordResetService {
+    private static final Logger log = LoggerFactory.getLogger(PasswordResetService.class);
     private static final Duration TOKEN_LIFETIME = Duration.ofMinutes(30);
     private final AccountRepository accounts;
     private final PasswordResetTokenRepository tokens;
@@ -104,6 +107,9 @@ public class PasswordResetService {
                 """.formatted(link));
             sender.send(message);
         } catch (MessagingException | MailException exception) {
+            // Never log the address or reset token. The provider exception is useful for
+            // diagnosing SMTP authentication, TLS, DNS, and connectivity failures.
+            log.error("Password reset email delivery failed", exception);
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                 "We could not send the password reset email. Please try again later.");
         }
