@@ -63,10 +63,27 @@ Requests outside the five-minute clock window are rejected. Set
 `RETURNS_TESSERACT_COMMAND` if the Tesseract executable is not named
 `tesseract`.
 
-## API outline
+
+### Password reset email
+
+Configure the SMTP settings below in the backend deployment environment to send
+password-reset links. Do not commit credentials. Reset tokens are random, stored
+only as SHA-256 hashes, expire after 30 minutes, and can be used once.
+
+- `RETURNS_SMTP_HOST`, `RETURNS_SMTP_PORT` (normally 587)
+- `RETURNS_SMTP_USERNAME`, `RETURNS_SMTP_PASSWORD`
+- `RETURNS_SMTP_AUTH`, `RETURNS_SMTP_STARTTLS`
+- `RETURNS_MAIL_FROM` (verified sender address)
+- `RETURNS_PASSWORD_RESET_URL` (default `https://returnjar.com/app/`)
+
+The browser posts to `POST /api/auth/password-reset`; the reset page submits
+the token and new password to `POST /api/auth/password-reset/confirm`. Both
+endpoints require the standard CSRF token. The request endpoint returns the
+same response whether or not an account exists.
+\n## API outline
 
 - `GET /api/auth/csrf`, `POST /api/auth/register`, `POST /api/auth/login`,
-  `POST /api/auth/logout`
+  `POST /api/auth/logout`, `POST /api/auth/password-reset`,\n  `POST /api/auth/password-reset/confirm`
 - `GET /api/dashboard`, `/api/returns`, `/api/returns/{id}`, and
   `POST /api/returns`; status changes use `PATCH /api/returns/{id}/status`
 - `GET /api/policies` and `GET /api/policies/{retailer}`
