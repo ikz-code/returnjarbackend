@@ -16,6 +16,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.time.LocalDate;
 
 @Service
 public class ReturnService {
@@ -35,6 +36,7 @@ public class ReturnService {
             throw new ResponseStatusException(
                 HttpStatus.BAD_REQUEST, "An item name or order reference is required");
         }
+        validatePurchasedAt(request.purchasedAt());
         validateRefundAmount(request.refundAmount());
 
         UUID userId = accountId(email);
@@ -105,6 +107,13 @@ public class ReturnService {
     private UUID accountId(String email) {
         return accounts.findIdByEmail(normalizeEmail(email))
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found"));
+    }
+
+    private static void validatePurchasedAt(LocalDate purchasedAt) {
+        if (purchasedAt != null && purchasedAt.isAfter(LocalDate.now())) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST, "Order date cannot be in the future");
+        }
     }
 
     private static void validateRefundAmount(BigDecimal amount) {
