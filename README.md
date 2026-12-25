@@ -80,10 +80,12 @@ The browser posts to `POST /api/auth/password-reset`; the reset page submits
 the token and new password to `POST /api/auth/password-reset/confirm`. Both
 endpoints require the standard CSRF token. The request endpoint returns the
 same response whether or not an account exists.
-\n## API outline
+
+## API outline
 
 - `GET /api/auth/csrf`, `POST /api/auth/register`, `POST /api/auth/login`,
-  `POST /api/auth/logout`, `POST /api/auth/password-reset`,\n  `POST /api/auth/password-reset/confirm`
+  `POST /api/auth/logout`, `POST /api/auth/password-reset`,
+  `POST /api/auth/password-reset/confirm`
 - `GET /api/dashboard`, `/api/returns`, `/api/returns/{id}`, and
   `POST /api/returns`; status changes use `PATCH /api/returns/{id}/status`
 - `GET /api/policies` and `GET /api/policies/{retailer}`
