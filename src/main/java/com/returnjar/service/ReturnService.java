@@ -45,11 +45,22 @@ public class ReturnService {
                 returns.createOrder(newOrderId, userId, retailer, orderReference, request.purchasedAt());
                 return newOrderId;
             });
-        UUID returnId = UUID.randomUUID();
         String currency = request.currency() == null || request.currency().isBlank()
             ? "USD" : request.currency().toUpperCase(Locale.ROOT);
+        String reason = blankToNull(request.reason());
+        ReturnView existing = returns.findExistingItem(userId, orderId, itemName).orElse(null);
+        if (existing != null) {
+            returns.updateImportedItem(userId, existing.id(), itemName, reason,
+                request.returnDeadline(), request.refundAmount(), currency);
+            returns.updateOrderPurchaseDate(userId, orderId, request.purchasedAt());
+            returns.addEvent(userId, existing.id(), "UPDATED_FROM_ORDER_IMPORT",
+                "Order details refreshed from a reviewed upload.");
+            return get(email, existing.id());
+        }
+
+        UUID returnId = UUID.randomUUID();
         returns.createReturn(returnId, userId, orderId, itemName,
-            blankToNull(request.reason()), request.returnDeadline(), request.refundAmount(), currency);
+            reason, request.returnDeadline(), request.refundAmount(), currency);
         returns.addEvent(userId, returnId, "CREATED",
             request.returnDeadline() == null ? "Return created; check the order for its deadline." : "Return created.");
         return get(email, returnId);

@@ -37,11 +37,51 @@ public class ReturnRepository {
         }
         return jdbc.query("""
                 SELECT id FROM orders
-                WHERE user_id = ? AND lower(retailer) = lower(?) AND order_reference = ?
+                WHERE user_id = ? AND lower(trim(retailer)) = lower(trim(?)) AND lower(trim(order_reference)) = lower(trim(?))
                 ORDER BY created_at DESC LIMIT 1
                 """,
             (rs, rowNum) -> rs.getObject("id", UUID.class),
             userId, retailer, orderReference).stream().findFirst();
+    }
+
+    public Optional<ReturnView> findExistingItem(UUID userId, UUID orderId, String itemName) {
+        if (itemName == null || itemName.isBlank()) {
+            return Optional.empty();
+        }
+        return jdbc.query(RETURN_SELECT + """
+                WHERE r.user_id = ? AND r.order_id = ?
+                  AND lower(trim(r.item_name)) = lower(trim(?))
+                ORDER BY r.updated_at DESC LIMIT 1
+                """, returnMapper(), userId, orderId, itemName).stream().findFirst();
+    }
+
+    public int updateImportedItem(
+        UUID userId,
+        UUID returnId,
+        String itemName,
+        String reason,
+        LocalDate returnDeadline,
+        BigDecimal refundAmount,
+        String currency
+    ) {
+        return jdbc.update("""
+            UPDATE tracked_returns
+            SET item_name = COALESCE(?, item_name),
+                reason = COALESCE(?, reason),
+                return_deadline = COALESCE(?, return_deadline),
+                refund_amount = COALESCE(?, refund_amount),
+                currency = COALESCE(?, currency),
+                version = version + 1,
+                updated_at = now()
+            WHERE id = ? AND user_id = ?
+            """, itemName, reason, returnDeadline, refundAmount, currency, returnId, userId);
+    }
+
+    public void updateOrderPurchaseDate(UUID userId, UUID orderId, LocalDate purchasedAt) {
+        if (purchasedAt != null) {
+            jdbc.update("UPDATE orders SET purchased_at = ? WHERE id = ? AND user_id = ?",
+                purchasedAt, orderId, userId);
+        }
     }
 
     public void createOrder(UUID id, UUID userId, String retailer, String orderReference, LocalDate purchasedAt) {
