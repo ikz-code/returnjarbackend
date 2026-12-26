@@ -146,6 +146,38 @@ public class ReturnRepository {
             email, returnId);
     }
 
+    public int updateDetails(
+        UUID userId,
+        UUID returnId,
+        long expectedVersion,
+        String retailer,
+        String orderReference,
+        LocalDate purchasedAt,
+        String itemName,
+        String reason,
+        LocalDate returnDeadline,
+        BigDecimal refundAmount,
+        String currency
+    ) {
+        int changed = jdbc.update("""
+            UPDATE tracked_returns
+            SET item_name = ?, reason = ?, return_deadline = ?, refund_amount = ?,
+                currency = ?, version = version + 1
+            WHERE id = ? AND user_id = ? AND version = ?
+            """, itemName, reason, returnDeadline, refundAmount, currency,
+            returnId, userId, expectedVersion);
+        if (changed == 1) {
+            jdbc.update("""
+                UPDATE orders
+                SET retailer = ?, order_reference = ?, purchased_at = ?
+                WHERE id = (
+                    SELECT order_id FROM tracked_returns WHERE id = ? AND user_id = ?
+                ) AND user_id = ?
+                """, retailer, orderReference, purchasedAt, returnId, userId, userId);
+        }
+        return changed;
+    }
+
     public int updateStatus(UUID userId, UUID returnId, ReturnStatus status, long expectedVersion) {
         return jdbc.update("""
             UPDATE tracked_returns
