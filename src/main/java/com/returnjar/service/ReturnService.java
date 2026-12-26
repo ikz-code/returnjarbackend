@@ -7,6 +7,7 @@ import com.returnjar.model.DashboardView;
 import com.returnjar.model.ReturnEventView;
 import com.returnjar.model.ReturnStatus;
 import com.returnjar.model.ReturnView;
+import com.returnjar.model.UpdateReturnRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -78,6 +79,26 @@ public class ReturnService {
     public List<ReturnEventView> events(String email, UUID returnId) {
         get(email, returnId);
         return returns.findEvents(normalizeEmail(email), returnId);
+    }
+
+    @Transactional
+    public ReturnView update(String email, UUID returnId, UpdateReturnRequest request) {
+        UUID userId = accountId(email);
+        ReturnView current = get(email, returnId);
+        validateRefundAmount(request.refundAmount());
+        String retailer = request.retailer().trim();
+        String itemName = blankToNull(request.itemName());
+        String currency = request.currency() == null || request.currency().isBlank()
+            ? "USD" : request.currency().toUpperCase(Locale.ROOT);
+        if (current.version() != request.expectedVersion()
+            || returns.updateDetails(userId, returnId, request.expectedVersion(),
+                retailer, blankToNull(request.orderReference()), request.purchasedAt(),
+                itemName, blankToNull(request.reason()), request.returnDeadline(),
+                request.refundAmount(), currency) != 1) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Return was changed; reload and try again");
+        }
+        returns.addEvent(userId, returnId, "DETAILS_UPDATED", "Return details edited.");
+        return get(email, returnId);
     }
 
     @Transactional
