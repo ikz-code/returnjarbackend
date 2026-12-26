@@ -3,7 +3,6 @@ package com.returnjar.data;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -77,19 +76,6 @@ public class AccountRepository {
             alias).stream().findFirst();
     }
 
-    public List<AccountSummary> findAllSummaries() {
-        return jdbc.query("""
-                SELECT id, email, created_at
-                FROM app_users
-                ORDER BY created_at DESC, email ASC
-                """,
-            (rs, rowNum) -> new AccountSummary(
-                rs.getObject("id", UUID.class),
-                rs.getString("email"),
-                rs.getTimestamp("created_at").toInstant()));
-    }
-
     public record AccountProfile(UUID id, String email, String inboxAddress) {}
     public record Credentials(String email, String passwordHash) {}
-    public record AccountSummary(UUID id, String email, java.time.Instant createdAt) {}
 }
