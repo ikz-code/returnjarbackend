@@ -25,6 +25,8 @@ spring:
     init:
       mode: never
 returnjar:
+  admin:
+    emails: ${RETURNJAR_ADMIN_EMAILS:}
   email:
     domain: ${RETURNS_EMAIL_DOMAIN:}
     signing-key: ${RETURNS_EMAIL_SIGNING_KEY:}
