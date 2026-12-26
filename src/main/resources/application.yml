@@ -15,23 +15,6 @@ spring:
     password: ${SPRING_DATASOURCE_PASSWORD:${RETURNS_DB_PASSWORD:}}
   flyway:
     enabled: true
-  mail:
-    host: ${RETURNS_SMTP_HOST:}
-    port: ${RETURNS_SMTP_PORT:587}
-    username: ${RETURNS_SMTP_USERNAME:}
-    password: ${RETURNS_SMTP_PASSWORD:}
-    properties:
-      mail:
-        smtp:
-          auth: ${RETURNS_SMTP_AUTH:true}
-          connectiontimeout: 10000
-          timeout: 10000
-          writetimeout: 10000
-          ssl:
-            enable: ${RETURNS_SMTP_SSL:false}
-            checkserveridentity: true
-          starttls:
-            enable: ${RETURNS_SMTP_STARTTLS:true}
   servlet:
     multipart:
       max-file-size: 10MB
