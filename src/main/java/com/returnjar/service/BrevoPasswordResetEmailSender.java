@@ -26,16 +26,19 @@ public class BrevoPasswordResetEmailSender implements PasswordResetEmailSender {
     private final ObjectMapper objectMapper;
     private final HttpClient httpClient;
     private final String apiKey;
-    private final String fromAddress;\n    private final String resetPageUrl;
+    private final String fromAddress;
+    private final String resetPageUrl;
 
     public BrevoPasswordResetEmailSender(
         ObjectMapper objectMapper,
         @Value("${RETURNS_BREVO_API_KEY:}") String apiKey,
-        @Value("${returnjar.auth.mail-from:no-reply@returnjar.com}") String fromAddress
+        @Value("${returnjar.auth.mail-from:no-reply@returnjar.com}") String fromAddress,
+        @Value("${returnjar.auth.password-reset-url:https://returnjar.com/app/}") String resetPageUrl
     ) {
         this.objectMapper = objectMapper;
         this.apiKey = apiKey;
-        this.fromAddress = fromAddress;\n        this.resetPageUrl = resetPageUrl;
+        this.fromAddress = fromAddress;
+        this.resetPageUrl = resetPageUrl;
         this.httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     }
 
@@ -46,13 +49,9 @@ public class BrevoPasswordResetEmailSender implements PasswordResetEmailSender {
                 "Password reset email is not configured.");
         }
 
-        String separator = System.getProperty("returnjar.password-reset-url-separator", "?");
-        String resetPageUrl = System.getProperty("returnjar.password-reset-url",
-            "https://returnjar.com/app/");
-        if (resetPageUrl.contains("?")) separator = "&";
+        String separator = resetPageUrl.contains("?") ? "&" : "?";
         String link = resetPageUrl + separator + "resetToken=" +
             java.net.URLEncoder.encode(rawToken, StandardCharsets.UTF_8);
-
         Map<String, Object> payload = Map.of(
             "sender", Map.of("name", "ReturnJar", "email", fromAddress),
             "to", List.of(Map.of("email", recipientEmail)),
