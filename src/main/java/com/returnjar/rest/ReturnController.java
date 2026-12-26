@@ -6,6 +6,7 @@ import com.returnjar.model.ReturnEventView;
 import com.returnjar.model.ReturnStatus;
 import com.returnjar.model.ReturnView;
 import com.returnjar.model.StatusUpdateRequest;
+import com.returnjar.model.UpdateReturnRequest;
 import com.returnjar.service.ReturnService;
 import jakarta.validation.Valid;
 import org.springframework.security.core.Authentication;
@@ -57,6 +58,15 @@ public class ReturnController {
     @GetMapping("/returns/{id}/events")
     public List<ReturnEventView> events(Authentication authentication, @PathVariable UUID id) {
         return returns.events(authentication.getName(), id);
+    }
+
+    @PatchMapping("/returns/{id}")
+    public ReturnView update(
+        Authentication authentication,
+        @PathVariable UUID id,
+        @Valid @RequestBody UpdateReturnRequest request
+    ) {
+        return returns.update(authentication.getName(), id, request);
     }
 
     @PatchMapping("/returns/{id}/status")
