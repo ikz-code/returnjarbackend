@@ -205,8 +205,10 @@ class ReturnServiceTest {
             null, "USD", false, 1L, Instant.now(), Instant.now());
 
         when(accounts.findIdByEmail("shopper@example.test")).thenReturn(Optional.of(userId));
-        when(returns.findOrderId(userId, "Amazon", "ORDER-TODAY")).thenReturn(Optional.of(orderId));
-        when(returns.findExistingItem(userId, orderId, "Headphones")).thenReturn(Optional.empty());
+        when(returns.findOrderId(userId, "Amazon", "ORDER-TODAY")).thenReturn(Optional.empty());
+        when(returns.findExistingItem(org.mockito.ArgumentMatchers.eq(userId),
+            org.mockito.ArgumentMatchers.any(UUID.class), org.mockito.ArgumentMatchers.eq("Headphones")))
+            .thenReturn(Optional.empty());
         when(returns.findByOwner(
             org.mockito.ArgumentMatchers.eq("shopper@example.test"),
             org.mockito.ArgumentMatchers.any(UUID.class))).thenReturn(Optional.of(created));
@@ -218,7 +220,7 @@ class ReturnServiceTest {
             org.mockito.ArgumentMatchers.eq(userId), org.mockito.ArgumentMatchers.eq("Amazon"),
             org.mockito.ArgumentMatchers.eq("ORDER-TODAY"), org.mockito.ArgumentMatchers.eq(today));
         verify(returns).createReturn(org.mockito.ArgumentMatchers.any(),
-            org.mockito.ArgumentMatchers.eq(userId), org.mockito.ArgumentMatchers.eq(orderId),
+            org.mockito.ArgumentMatchers.eq(userId), org.mockito.ArgumentMatchers.any(UUID.class),
             org.mockito.ArgumentMatchers.eq("Headphones"), org.mockito.ArgumentMatchers.isNull(),
             org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.isNull(),
             org.mockito.ArgumentMatchers.eq("USD"));
