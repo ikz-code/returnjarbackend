@@ -3,6 +3,7 @@ package com.returnjar.service;
 import com.returnjar.model.CreateReturnRequest;
 import com.returnjar.model.ReturnStatus;
 import com.returnjar.model.ReturnView;
+import com.returnjar.model.UpdateReturnRequest;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -104,6 +105,67 @@ class ReturnServiceTest {
             org.mockito.ArgumentMatchers.eq(orderId), org.mockito.ArgumentMatchers.eq("Phone case"),
             org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.isNull(),
             org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.eq("USD"));
+    }
+
+
+    @Test
+    void updatesReturnDetailsOnlyForTheOwningAccountAndExpectedVersion() {
+        AccountRepository accounts = mock(AccountRepository.class);
+        ReturnRepository returns = mock(ReturnRepository.class);
+        ReturnService service = new ReturnService(accounts, returns);
+        UUID userId = UUID.randomUUID();
+        UUID returnId = UUID.randomUUID();
+        ReturnView current = new ReturnView(
+            returnId, "Amazon", "Headphones", "ORDER-1", LocalDate.of(2026, 12, 1),
+            ReturnStatus.TO_RETURN, null, LocalDate.of(2027, 1, 10), false,
+            new BigDecimal("89.99"), "USD", false, 4L, Instant.now(), Instant.now());
+        UpdateReturnRequest request = new UpdateReturnRequest(
+            "Local Bike Shop", "Road helmet", "BIKE-22",
+            LocalDate.of(2026, 12, 20), LocalDate.of(2027, 1, 15),
+            "Wrong size", new BigDecimal("129.00"), "USD", 4L);
+
+        when(accounts.findIdByEmail("shopper@example.test")).thenReturn(Optional.of(userId));
+        when(returns.findByOwner("shopper@example.test", returnId))
+            .thenReturn(Optional.of(current));
+        when(returns.updateDetails(userId, returnId, 4L, "Local Bike Shop", "BIKE-22",
+            LocalDate.of(2026, 12, 20), "Road helmet", "Wrong size",
+            LocalDate.of(2027, 1, 15), new BigDecimal("129.00"), "USD")).thenReturn(1);
+
+        ReturnView result = service.update("shopper@example.test", returnId, request);
+
+        assertEquals(returnId, result.id());
+        verify(returns).addEvent(userId, returnId, "DETAILS_UPDATED", "Return details edited.");
+    }
+
+    @Test
+    void rejectsEditingWhenTheReturnVersionIsStale() {
+        AccountRepository accounts = mock(AccountRepository.class);
+        ReturnRepository returns = mock(ReturnRepository.class);
+        ReturnService service = new ReturnService(accounts, returns);
+        UUID userId = UUID.randomUUID();
+        UUID returnId = UUID.randomUUID();
+        ReturnView current = new ReturnView(
+            returnId, "Amazon", "Headphones", "ORDER-1", null,
+            ReturnStatus.TO_RETURN, null, null, true, null, "USD", false,
+            5L, Instant.now(), Instant.now());
+        UpdateReturnRequest request = new UpdateReturnRequest(
+            "Amazon", "Headphones", "ORDER-1", null, null, null,
+            null, "USD", 4L);
+
+        when(accounts.findIdByEmail("shopper@example.test")).thenReturn(Optional.of(userId));
+        when(returns.findByOwner("shopper@example.test", returnId)).thenReturn(Optional.of(current));
+
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+            () -> service.update("shopper@example.test", returnId, request));
+
+        assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
+        verify(returns, never()).updateDetails(
+            org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+            org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyString(),
+            org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+            org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+            org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+            org.mockito.ArgumentMatchers.any());
     }
 
 }
