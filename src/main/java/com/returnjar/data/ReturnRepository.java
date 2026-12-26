@@ -162,7 +162,7 @@ public class ReturnRepository {
         int changed = jdbc.update("""
             UPDATE tracked_returns
             SET item_name = ?, reason = ?, return_deadline = ?, refund_amount = ?,
-                currency = ?, version = version + 1, updated_at = now()
+                currency = ?, version = version + 1
             WHERE id = ? AND user_id = ? AND version = ?
             """, itemName, reason, returnDeadline, refundAmount, currency,
             returnId, userId, expectedVersion);
