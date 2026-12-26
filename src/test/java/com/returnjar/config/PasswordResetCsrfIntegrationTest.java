@@ -3,6 +3,7 @@ package com.returnjar.config;
 import com.returnjar.service.AccountService;
 import com.returnjar.service.PasswordResetService;
 import org.junit.jupiter.api.Test;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
@@ -23,6 +24,9 @@ class PasswordResetCsrfIntegrationTest {
     @Autowired
     MockMvc mvc;
 
+    @Autowired
+    ObjectMapper objectMapper;
+
     @MockBean
     AccountService accounts;
 
@@ -36,8 +40,8 @@ class PasswordResetCsrfIntegrationTest {
             .andExpect(jsonPath("$.headerName").value("X-XSRF-TOKEN"))
             .andReturn();
 
-        String token = csrfResult.getResponse().getContentAsString()
-            .replaceAll("(?s).*\\"token\\":\\"([^\\"]+)\\".*", "$1");
+        String token = objectMapper.readTree(csrfResult.getResponse().getContentAsString())
+            .get("token").asText();
         var cookie = csrfResult.getResponse().getCookie("XSRF-TOKEN");
 
         org.junit.jupiter.api.Assertions.assertNotNull(cookie, "CSRF cookie must be issued");
