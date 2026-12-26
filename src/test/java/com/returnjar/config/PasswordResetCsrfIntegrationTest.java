@@ -51,7 +51,7 @@ class PasswordResetCsrfIntegrationTest {
                 .cookie(cookie)
                 .header("X-XSRF-TOKEN", token)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\\"email\\":\\"person@example.com\\"}"))
+                .content("""{"email":"person@example.com"}"""))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.message").value(
                 "If an account exists for that email, a password reset link will be sent."));
@@ -63,7 +63,7 @@ class PasswordResetCsrfIntegrationTest {
     void passwordResetStillRejectsRequestsWithoutCsrfToken() throws Exception {
         mvc.perform(post("/api/auth/password-reset")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\\"email\\":\\"person@example.com\\"}"))
+                .content("""{"email":"person@example.com"}"""))
             .andExpect(status().isForbidden());
     }
 }
