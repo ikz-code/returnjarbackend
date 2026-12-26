@@ -1,9 +1,9 @@
 package com.returnjar.config;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.returnjar.service.AccountService;
 import com.returnjar.service.PasswordResetService;
 import org.junit.jupiter.api.Test;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
@@ -51,7 +51,7 @@ class PasswordResetCsrfIntegrationTest {
                 .cookie(cookie)
                 .header("X-XSRF-TOKEN", token)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("""{"email":"person@example.com"}"""))
+                .content("{\"email\":\"person@example.com\"}"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.message").value(
                 "If an account exists for that email, a password reset link will be sent."));
@@ -63,7 +63,7 @@ class PasswordResetCsrfIntegrationTest {
     void passwordResetStillRejectsRequestsWithoutCsrfToken() throws Exception {
         mvc.perform(post("/api/auth/password-reset")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("""{"email":"person@example.com"}"""))
+                .content("{\"email\":\"person@example.com\"}"))
             .andExpect(status().isForbidden());
     }
 }
