@@ -26,7 +26,7 @@ public class BrevoPasswordResetEmailSender implements PasswordResetEmailSender {
     private final ObjectMapper objectMapper;
     private final HttpClient httpClient;
     private final String apiKey;
-    private final String fromAddress;
+    private final String fromAddress;\n    private final String resetPageUrl;
 
     public BrevoPasswordResetEmailSender(
         ObjectMapper objectMapper,
@@ -35,7 +35,7 @@ public class BrevoPasswordResetEmailSender implements PasswordResetEmailSender {
     ) {
         this.objectMapper = objectMapper;
         this.apiKey = apiKey;
-        this.fromAddress = fromAddress;
+        this.fromAddress = fromAddress;\n        this.resetPageUrl = resetPageUrl;
         this.httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     }
 
