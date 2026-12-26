@@ -35,6 +35,10 @@ public class ReturnService {
             throw new ResponseStatusException(
                 HttpStatus.BAD_REQUEST, "An item name or order reference is required");
         }
+        if (itemName == null) {
+            // Schema requires a non-null item_name; derive a readable placeholder from the order.
+            itemName = "Order " + orderReference;
+        }
         validateRefundAmount(request.refundAmount());
 
         UUID userId = accountId(email);
