@@ -64,6 +64,32 @@ class ImportServiceTest {
 
 
     @Test
+    void sharedForwardingSenderMustMatchAnExistingReturnJarAccount() {
+        AccountRepository accounts = mock(AccountRepository.class);
+        ImportRepository imports = mock(ImportRepository.class);
+        byte[] raw = """
+            From: refunds@retailer.example
+            Subject: Refund issued for your order
+            Content-Type: text/plain; charset=UTF-8
+
+            Item: Cat water fountain
+            Order number: 12345
+            Refund issued.
+            """.getBytes(StandardCharsets.UTF_8);
+        when(accounts.findProfileByEmail("shopper@example.com")).thenReturn(java.util.Optional.empty());
+        ImportService service = new ImportService(
+            accounts, imports, new EmailParser(), mock(OcrService.class),
+            mock(GmailClient.class), mock(ReturnService.class));
+
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+            () -> service.importForwardedFromSender("shopper@example.com", raw));
+
+        assertEquals(HttpStatus.NOT_FOUND, error.getStatusCode());
+        org.mockito.Mockito.verify(accounts).findProfileByEmail("shopper@example.com");
+        verifyNoInteractions(imports);
+    }
+
+    @Test
     void acceptsOrderConfirmationWithoutExplicitReturnWordForForwardedImport() {
         AccountRepository accounts = mock(AccountRepository.class);
         ImportRepository imports = mock(ImportRepository.class);

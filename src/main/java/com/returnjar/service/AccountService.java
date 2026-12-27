@@ -11,8 +11,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.nio.charset.StandardCharsets;
-import java.security.SecureRandom;
-import java.util.HexFormat;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -21,7 +19,6 @@ public class AccountService {
     private final AccountRepository accounts;
     private final PasswordEncoder passwordEncoder;
     private final String emailDomain;
-    private final SecureRandom random = new SecureRandom();
 
     public AccountService(
         AccountRepository accounts,
@@ -46,12 +43,7 @@ public class AccountService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "An account with this email already exists");
         }
 
-        String inboxAddress = null;
-        if (!emailDomain.isBlank()) {
-            inboxAddress = newInboxAddress();
-            accounts.createInbox(userId, inboxAddress);
-        }
-        return new AccountView(normalizedEmail, inboxAddress);
+        return new AccountView(normalizedEmail, sharedInboxAddress());
     }
 
     @Transactional
@@ -59,18 +51,10 @@ public class AccountService {
         String normalizedEmail = email.trim().toLowerCase(Locale.ROOT);
         AccountRepository.AccountProfile account = accounts.findProfileByEmail(normalizedEmail)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found"));
-        if (account.inboxAddress() == null && !emailDomain.isBlank()) {
-            accounts.createInboxIfMissing(account.id(), newInboxAddress());
-            account = accounts.findProfileByEmail(normalizedEmail)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found"));
-        }
-        return new AccountView(account.email(), account.inboxAddress());
+        return new AccountView(account.email(), sharedInboxAddress());
     }
 
-    private String newInboxAddress() {
-        byte[] aliasBytes = new byte[18];
-        random.nextBytes(aliasBytes);
-        // Lowercase hex avoids case-folding problems in email-routing systems.
-        return HexFormat.of().formatHex(aliasBytes) + "@" + emailDomain;
+    private String sharedInboxAddress() {
+        return emailDomain.isBlank() ? null : "forwardorders@" + emailDomain;
     }
 }

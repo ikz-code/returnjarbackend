@@ -121,6 +121,21 @@ public class ImportService {
         return createImport(account.email(), "FORWARDED", safeMessageId(message.messageId(), raw), message.candidate());
     }
 
+    @Transactional
+    public ImportView importForwardedFromSender(String senderEmail, byte[] raw) {
+        EmailParser.ParsedMessage message = parseEmail(raw, HttpStatus.BAD_REQUEST);
+        if (!(message.returnRelated() || message.orderRelated())
+            || (message.candidate().itemName() == null
+                && message.candidate().orderReference() == null
+                && message.candidate().returnDeadline() == null)) {
+            throw new ResponseStatusException(
+                HttpStatus.UNPROCESSABLE_ENTITY, "Forwarded email does not contain recognizable return details");
+        }
+        AccountRepository.AccountProfile account = accounts.findProfileByEmail(senderEmail.trim().toLowerCase(java.util.Locale.ROOT))
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Forwarding sender is not a ReturnJar account"));
+        return createImport(account.email(), "FORWARDED", safeMessageId(message.messageId(), raw), message.candidate());
+    }
+
     public List<ImportView> list(String email) {
         return imports.findIdsForOwner(email).stream().map(id -> get(email, id)).toList();
     }

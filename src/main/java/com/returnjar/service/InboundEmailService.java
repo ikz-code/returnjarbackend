@@ -13,6 +13,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.HexFormat;
+import java.util.Locale;
 
 @Service
 public class InboundEmailService {
@@ -29,30 +30,46 @@ public class InboundEmailService {
     }
 
     public ImportView receive(String alias, String timestamp, String signature, byte[] raw) {
+        if (alias == null || !alias.matches("[A-Za-z0-9_-]{8,64}")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid inbound email request");
+        }
+        verifySignature(timestamp, signature, timestamp + "." + alias + ".", raw);
+        return imports.importForwarded(alias, raw);
+    }
+
+    public ImportView receiveShared(String sender, String timestamp, String signature, byte[] raw) {
+        String normalizedSender = sender == null ? "" : sender.trim().toLowerCase(Locale.ROOT);
+        if (normalizedSender.length() > 254
+            || !normalizedSender.matches("^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid forwarding sender");
+        }
+        verifySignature(timestamp, signature, timestamp + "." + normalizedSender + ".", raw);
+        return imports.importForwardedFromSender(normalizedSender, raw);
+    }
+
+    private void verifySignature(String timestamp, String signature, String prefix, byte[] raw) {
         if (signingKey.isBlank()) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Inbound email is not configured");
         }
-        if (raw.length == 0 || raw.length > 10 * 1024 * 1024 || alias == null
-            || !alias.matches("[A-Za-z0-9_-]{8,64}")) {
+        if (raw == null || raw.length == 0 || raw.length > 10 * 1024 * 1024) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid inbound email request");
         }
         long seconds;
         try {
             seconds = Long.parseLong(timestamp);
-        } catch (NumberFormatException exception) {
+        } catch (NumberFormatException | NullPointerException exception) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid request signature");
         }
         long now = Instant.now().getEpochSecond();
         if (seconds < now - MAX_CLOCK_SKEW_SECONDS || seconds > now + MAX_CLOCK_SKEW_SECONDS) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid request signature");
         }
-        String expected = "v1=" + HexFormat.of().formatHex(sign(timestamp + "." + alias + ".", raw));
+        String expected = "v1=" + HexFormat.of().formatHex(sign(prefix, raw));
         if (signature == null || !MessageDigest.isEqual(
             expected.getBytes(StandardCharsets.US_ASCII),
             signature.getBytes(StandardCharsets.US_ASCII))) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid request signature");
         }
-        return imports.importForwarded(alias, raw);
     }
 
     private byte[] sign(String prefix, byte[] raw) {

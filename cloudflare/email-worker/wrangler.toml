@@ -1,4 +1,4 @@
-name = "returnjar-email-forwarder"
+name = "returnjar-email-ingest"
 main = "src/index.js"
 compatibility_date = "2026-12-24"
 workers_dev = false
