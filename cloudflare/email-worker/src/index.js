@@ -38,9 +38,15 @@ export default {
         throw new Error("ReturnJar email worker is not fully configured");
       }
 
+      const recipient = (message.to || "").trim().toLowerCase();
       const expectedRecipient = `forwardorders@${emailDomain}`.toLowerCase();
-      if ((message.to || "").trim().toLowerCase() !== expectedRecipient) {
-        throw new Error("Recipient does not match the shared ReturnJar forwarding address");
+      if (recipient === `orders@${emailDomain}`.toLowerCase()) {
+        if (!env.GMAIL_FORWARD_TO) throw new Error("The existing orders mailbox destination is not configured");
+        await message.forward(env.GMAIL_FORWARD_TO);
+        return;
+      }
+      if (recipient !== expectedRecipient) {
+        throw new Error("Recipient does not match a configured ReturnJar forwarding address");
       }
       const sender = normalizeSender(message.from);
       const raw = new Uint8Array(await new Response(message.raw).arrayBuffer());
