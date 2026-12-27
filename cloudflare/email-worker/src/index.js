@@ -21,7 +21,7 @@ async function signMessage(secret, timestamp, sender, raw) {
 
 function normalizeSender(sender) {
   const normalized = (sender || "").trim().toLowerCase();
-  if (normalized.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) {
+  if (normalized.length > 254 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalized)) {
     throw new Error("Forwarding sender is not a valid email address");
   }
   return normalized;
@@ -30,7 +30,7 @@ function normalizeSender(sender) {
 export default {
   async email(message, env) {
     try {
-      // Accept the existing production binding names while standardizing on the RETURNJAR_* names.
+      // Keep existing production binding names; no secret rotation is required.
       const emailDomain = env.RETURNJAR_EMAIL_DOMAIN || env.EMAIL_DOMAIN;
       const signingKey = env.RETURNJAR_EMAIL_SIGNING_KEY || env.INGEST_SIGNING_KEY;
       const apiUrl = env.RETURNJAR_API_URL || env.BACKEND_URL;
@@ -39,15 +39,11 @@ export default {
       }
 
       const recipient = (message.to || "").trim().toLowerCase();
-      const expectedRecipient = `forwardorders@${emailDomain}`.toLowerCase();
-      if (recipient === `orders@${emailDomain}`.toLowerCase()) {
-        if (!env.GMAIL_FORWARD_TO) throw new Error("The existing orders mailbox destination is not configured");
-        await message.forward(env.GMAIL_FORWARD_TO);
-        return;
-      }
+      const expectedRecipient = `orders@${emailDomain}`.toLowerCase();
       if (recipient !== expectedRecipient) {
-        throw new Error("Recipient does not match a configured ReturnJar forwarding address");
+        throw new Error("Recipient does not match the ReturnJar orders address");
       }
+
       const sender = normalizeSender(message.from);
       const raw = new Uint8Array(await new Response(message.raw).arrayBuffer());
       if (raw.length === 0 || raw.length > 10 * 1024 * 1024) {
