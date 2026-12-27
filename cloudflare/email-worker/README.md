@@ -12,10 +12,14 @@ is rejected; it is never assigned to a guessed account.
 
 ## Required Worker settings
 
-- `RETURNJAR_API_URL`: HTTPS base URL of the deployed ReturnJar backend.
-- `RETURNJAR_EMAIL_DOMAIN`: `returnjar.com`.
+- `RETURNJAR_API_URL`: HTTPS base URL of the deployed ReturnJar backend. The live Worker currently uses the compatible legacy name `BACKEND_URL`.
+- `RETURNJAR_EMAIL_DOMAIN`: `returnjar.com`. The live Worker currently uses the compatible legacy name `EMAIL_DOMAIN`.
 - `RETURNJAR_EMAIL_SIGNING_KEY`: same high-entropy secret as backend
-  `RETURNS_EMAIL_SIGNING_KEY`.
+  `RETURNS_EMAIL_SIGNING_KEY`. The live Worker currently uses the compatible legacy secret name `INGEST_SIGNING_KEY`.
+
+The Worker accepts either the canonical `RETURNJAR_*` names or these existing
+production names, so deploying this code does not require reading, rotating, or
+recreating the existing signing secret.
 
 Keep the signing key secret on both sides; never commit it to this repository.
 

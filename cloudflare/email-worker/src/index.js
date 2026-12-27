@@ -30,11 +30,15 @@ function normalizeSender(sender) {
 export default {
   async email(message, env) {
     try {
-      if (!env.RETURNJAR_EMAIL_DOMAIN || !env.RETURNJAR_EMAIL_SIGNING_KEY || !env.RETURNJAR_API_URL) {
+      // Accept the existing production binding names while standardizing on the RETURNJAR_* names.
+      const emailDomain = env.RETURNJAR_EMAIL_DOMAIN || env.EMAIL_DOMAIN;
+      const signingKey = env.RETURNJAR_EMAIL_SIGNING_KEY || env.INGEST_SIGNING_KEY;
+      const apiUrl = env.RETURNJAR_API_URL || env.BACKEND_URL;
+      if (!emailDomain || !signingKey || !apiUrl) {
         throw new Error("ReturnJar email worker is not fully configured");
       }
 
-      const expectedRecipient = `forwardorders@${env.RETURNJAR_EMAIL_DOMAIN}`.toLowerCase();
+      const expectedRecipient = `forwardorders@${emailDomain}`.toLowerCase();
       if ((message.to || "").trim().toLowerCase() !== expectedRecipient) {
         throw new Error("Recipient does not match the shared ReturnJar forwarding address");
       }
@@ -45,10 +49,10 @@ export default {
       }
 
       const timestamp = Math.floor(Date.now() / 1000).toString();
-      const signature = await signMessage(env.RETURNJAR_EMAIL_SIGNING_KEY, timestamp, sender, raw);
-      const apiBase = new URL(env.RETURNJAR_API_URL);
+      const signature = await signMessage(signingKey, timestamp, sender, raw);
+      const apiBase = new URL(apiUrl);
       if (apiBase.protocol !== "https:") {
-        throw new Error("RETURNJAR_API_URL must use HTTPS");
+        throw new Error("ReturnJar backend URL must use HTTPS");
       }
 
       const response = await fetch(new URL("/api/inbound/email/shared", apiBase), {
