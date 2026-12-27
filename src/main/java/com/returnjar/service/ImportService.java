@@ -72,13 +72,17 @@ public class ImportService {
         return createImport(email, "SCREENSHOT", sha256(image), parser.parseText(text, null, null));
     }
 
-    public List<GmailMessageView> searchGmail(String accessToken, Integer requestedDays) {
+    public List<GmailMessageView> searchGmail(String accessToken, Integer requestedDays, String retailer) {
         int days = requestedDays == null ? 30 : requestedDays;
         if (days != 30 && days != 60) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Gmail search supports 30 or 60 days");
         }
         validateGmailToken(accessToken);
-        return gmail.search(accessToken, days).stream()
+        if (retailer == null || retailer.isBlank() || retailer.length() > 100
+            || retailer.chars().anyMatch(Character::isISOControl)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a valid retailer");
+        }
+        return gmail.search(accessToken, days, retailer.trim()).stream()
             .map(message -> new GmailMessageView(message.id(), message.sender(), message.subject(),
                 message.snippet(), message.dateHeader(), message.receivedAt()))
             .toList();
