@@ -19,6 +19,16 @@ public class InboundEmailController {
         this.inbound = inbound;
     }
 
+    @PostMapping(path = "/shared", consumes = {MediaType.APPLICATION_OCTET_STREAM_VALUE, "message/rfc822"})
+    public ImportView receiveShared(
+        @RequestHeader("X-Returnjar-Sender") String sender,
+        @RequestHeader("X-Returnjar-Timestamp") String timestamp,
+        @RequestHeader("X-Returnjar-Signature") String signature,
+        @RequestBody byte[] raw
+    ) {
+        return inbound.receiveShared(sender, timestamp, signature, raw);
+    }
+
     @PostMapping(path = "/{alias}", consumes = {MediaType.APPLICATION_OCTET_STREAM_VALUE, "message/rfc822"})
     public ImportView receive(
         @PathVariable String alias,
