@@ -1,41 +1,39 @@
-# ReturnJar inbound email worker
+# ReturnJar shared inbound email worker
 
-This Cloudflare Email Worker delivers messages addressed to a customer's private
-ReturnJar alias to the existing signed Spring Boot endpoint. It does not access
-or connect to the customer's Gmail or other mailbox.
+Every ReturnJar customer forwards retailer order, return, and refund messages to
+one shared address: `forwardorders@returnjar.com` (or the same local part on
+the configured ReturnJar email domain).
+
+The Worker uses the SMTP envelope sender (`message.from`) as the forwarding
+customer identity. It does not use the retailer's RFC 822 `From:` header for
+account matching. The backend normalizes that sender and matches it to one
+existing ReturnJar account email. If no exact account match exists, the message
+is rejected; it is never assigned to a guessed account.
 
 ## Required Worker settings
 
-Set these in the Cloudflare Worker environment:
-
 - `RETURNJAR_API_URL`: HTTPS base URL of the deployed ReturnJar backend.
-- `RETURNJAR_EMAIL_DOMAIN`: the domain used by per-account aliases (for example,
-  `returnjar.com`).
-- `RETURNJAR_EMAIL_SIGNING_KEY`: the same high-entropy secret configured as
-  backend `RETURNS_EMAIL_SIGNING_KEY`.
+- `RETURNJAR_EMAIL_DOMAIN`: `returnjar.com`.
+- `RETURNJAR_EMAIL_SIGNING_KEY`: same high-entropy secret as backend
+  `RETURNS_EMAIL_SIGNING_KEY`.
 
-Set backend `RETURNS_EMAIL_DOMAIN` to the same domain. Keep the signing key
-secret on both sides; never commit it to this repository.
+Keep the signing key secret on both sides; never commit it to this repository.
 
 ## Routing
 
-Deploy this Worker, then create a Cloudflare Email Routing rule for the
-ReturnJar alias domain that routes matching recipients to this Email Worker.
-The recipient local part is passed as the account alias to
-`POST /api/inbound/email/{alias}`.
+Configure Cloudflare Email Routing for the shared recipient
+`forwardorders@returnjar.com` to this Email Worker. The Worker posts to
+`POST /api/inbound/email/shared` and signs the timestamp, normalized SMTP
+envelope sender, and raw RFC 822 message with HMAC-SHA256.
 
-Do not leave a competing catch-all forward-to-Gmail rule as the production
-destination for customer aliases. The current Gmail catch-all may remain only
-as a temporary test route until the Email Worker is deployed and verified.
-
-## Delivery and safety
-
-The Worker sends the original RFC 822 message bytes over HTTPS and signs
-`timestamp + "." + alias + "." + rawMessage` using HMAC-SHA256. It sends the
-timestamp and `v1=<hex digest>` headers expected by the backend. The backend
-checks the signature, alias, and five-minute clock window, then creates a
-deduplicated import draft. The shopper must review and approve the draft before
+The backend validates the signature and sender, creates a deduplicated review
+draft under the matching account, and requires the shopper to approve it before
 a return is saved.
 
-Messages that cannot be delivered are rejected by Email Routing and a
-privacy-safe error is logged without message content.
+## Forwarding requirement
+
+The forwarding provider must preserve the customer's email address as the SMTP
+envelope sender. Some forwarding services rewrite that address (for example,
+with SRS or a service-owned sender); those messages cannot be safely attributed
+to a ReturnJar account and are rejected rather than cross-assigned. Verify this
+with a real Gmail-forwarded test message before enabling the route for all users.
