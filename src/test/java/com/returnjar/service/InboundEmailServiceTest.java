@@ -38,6 +38,22 @@ class InboundEmailServiceTest {
     }
 
     @Test
+    void sharedAddressSignatureIsBoundToTheForwardingCustomer() throws Exception {
+        ImportService imports = mock(ImportService.class);
+        ImportView expected = new ImportView(UUID.randomUUID(), "FORWARDED", "REVIEW", Instant.now(), List.of());
+        byte[] body = "message".getBytes(StandardCharsets.UTF_8);
+        String sender = "shopper@example.com";
+        String timestamp = Long.toString(Instant.now().getEpochSecond());
+        when(imports.importForwardedFromSender(sender, body)).thenReturn(expected);
+        InboundEmailService service = new InboundEmailService(SECRET, imports);
+
+        assertEquals(expected, service.receiveShared(sender, timestamp, signature(timestamp, sender, body), body));
+        verify(imports).importForwardedFromSender(sender, body);
+        assertThrows(ResponseStatusException.class,
+            () -> service.receiveShared("other@example.com", timestamp, signature(timestamp, sender, body), body));
+    }
+
+    @Test
     void rejectsTamperedBodyBeforeImport() {
         ImportService imports = mock(ImportService.class);
         InboundEmailService service = new InboundEmailService(SECRET, imports);
@@ -61,9 +77,13 @@ class InboundEmailServiceTest {
     }
 
     private static String signature(String timestamp, byte[] body) throws Exception {
+        return signature(timestamp, "test-alias_123", body);
+    }
+
+    private static String signature(String timestamp, String identity, byte[] body) throws Exception {
         Mac mac = Mac.getInstance("HmacSHA256");
         mac.init(new SecretKeySpec(SECRET.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
-        mac.update((timestamp + ".test-alias_123.").getBytes(StandardCharsets.US_ASCII));
+        mac.update((timestamp + "." + identity + ".").getBytes(StandardCharsets.US_ASCII));
         return "v1=" + HexFormat.of().formatHex(mac.doFinal(body));
     }
 }
