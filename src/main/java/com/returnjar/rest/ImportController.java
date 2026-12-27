@@ -54,9 +54,10 @@ public class ImportController {
     @GetMapping("/gmail/search")
     public List<GmailMessageView> searchGmail(
         @RequestHeader("X-Gmail-Access-Token") String accessToken,
-        @RequestParam(required = false) Integer days
+        @RequestParam(required = false) Integer days,
+        @RequestParam @NotBlank @Size(max = 100) String retailer
     ) {
-        return imports.searchGmail(accessToken, days);
+        return imports.searchGmail(accessToken, days, retailer);
     }
 
     @PostMapping("/gmail/import")
