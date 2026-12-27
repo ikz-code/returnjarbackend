@@ -4,6 +4,11 @@ function bytesToHex(bytes) {
   return Array.from(new Uint8Array(bytes), (value) => value.toString(16).padStart(2, "0")).join("");
 }
 
+async function fingerprintSecret(secret) {
+  const digest = await crypto.subtle.digest("SHA-256", encoder.encode(secret));
+  return bytesToHex(digest).slice(0, 12);
+}
+
 async function signMessage(secret, timestamp, sender, raw) {
   const key = await crypto.subtle.importKey(
     "raw",
@@ -29,6 +34,7 @@ function normalizeSender(sender) {
 
 export default {
   async email(message, env) {
+    let keyFingerprint = "unavailable";
     try {
       // Keep existing production binding names; no secret rotation is required.
       const emailDomain = env.RETURNJAR_EMAIL_DOMAIN || env.EMAIL_DOMAIN;
@@ -37,6 +43,7 @@ export default {
       if (!emailDomain || !signingKey || !apiUrl) {
         throw new Error("ReturnJar email worker is not fully configured");
       }
+      keyFingerprint = await fingerprintSecret(signingKey);
 
       const recipient = (message.to || "").trim().toLowerCase();
       const expectedRecipient = `orders@${emailDomain}`.toLowerCase();
@@ -73,7 +80,10 @@ export default {
         throw new Error(`ReturnJar API rejected the forwarded email (HTTP ${response.status})`);
       }
     } catch (error) {
-      console.error("ReturnJar inbound email delivery failed", error);
+      console.error("ReturnJar inbound email delivery failed", {
+        keyFingerprint,
+        error: error instanceof Error ? error.message : String(error),
+      });
       message.setReject("ReturnJar could not process this email. Please check that your forwarding email matches your ReturnJar sign-in email.");
     }
   },
