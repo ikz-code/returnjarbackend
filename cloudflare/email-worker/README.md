@@ -25,8 +25,11 @@ Keep the signing key secret on both sides; never commit it to this repository.
 
 ## Routing
 
-Configure Cloudflare Email Routing for the shared recipient
-`forwardorders@returnjar.com` to this Email Worker. The Worker posts to
+Configure Cloudflare Email Routing to this Email Worker. The shared recipient
+`forwardorders@returnjar.com` is ingested into ReturnJar. The existing
+`orders@returnjar.com` address continues forwarding to the configured
+`GMAIL_FORWARD_TO` destination for backward compatibility; it is not used for
+ReturnJar account matching. The Worker posts shared-address mail to
 `POST /api/inbound/email/shared` and signs the timestamp, normalized SMTP
 envelope sender, and raw RFC 822 message with HMAC-SHA256.
 
