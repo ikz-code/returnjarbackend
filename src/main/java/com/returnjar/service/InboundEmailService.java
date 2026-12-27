@@ -30,7 +30,7 @@ public class InboundEmailService {
     }
 
     public ImportView receive(String alias, String timestamp, String signature, byte[] raw) {
-        if (alias == null || !alias.matches("[a-za-z0-9_-]{8,64}")) {
+        if (alias == null || !alias.matches("[A-Za-z0-9_-]{8,64}")) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid inbound email request");
         }
         verifySignature(timestamp, signature, timestamp + "." + alias + ".", raw);
