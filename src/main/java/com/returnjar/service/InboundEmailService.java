@@ -1,6 +1,8 @@
 package com.returnjar.service;
 
 import com.returnjar.model.ImportView;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -17,6 +19,7 @@ import java.util.Locale;
 
 @Service
 public class InboundEmailService {
+    private static final Logger log = LoggerFactory.getLogger(InboundEmailService.class);
     private static final long MAX_CLOCK_SKEW_SECONDS = 300;
     private final String signingKey;
     private final ImportService imports;
@@ -58,17 +61,34 @@ public class InboundEmailService {
         try {
             seconds = Long.parseLong(timestamp);
         } catch (NumberFormatException | NullPointerException exception) {
+            log.warn("Inbound email signature rejected: reason=invalid_timestamp, keyFingerprint={}, bodyBytes={}",
+                keyFingerprint(), raw.length);
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid request signature");
         }
         long now = Instant.now().getEpochSecond();
-        if (seconds < now - MAX_CLOCK_SKEW_SECONDS || seconds > now + MAX_CLOCK_SKEW_SECONDS) {
+        long ageSeconds = now - seconds;
+        if (Math.abs(ageSeconds) > MAX_CLOCK_SKEW_SECONDS) {
+            log.warn("Inbound email signature rejected: reason=timestamp_out_of_window, keyFingerprint={}, timestampAgeSeconds={}, bodyBytes={}",
+                keyFingerprint(), ageSeconds, raw.length);
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid request signature");
         }
         String expected = "v1=" + HexFormat.of().formatHex(sign(prefix, raw));
         if (signature == null || !MessageDigest.isEqual(
             expected.getBytes(StandardCharsets.US_ASCII),
             signature.getBytes(StandardCharsets.US_ASCII))) {
+            log.warn("Inbound email signature rejected: reason=signature_mismatch, keyFingerprint={}, timestampAgeSeconds={}, bodyBytes={}",
+                keyFingerprint(), ageSeconds, raw.length);
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid request signature");
+        }
+    }
+
+    private String keyFingerprint() {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256")
+                .digest(signingKey.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(digest, 0, 6);
+        } catch (NoSuchAlgorithmException exception) {
+            return "unavailable";
         }
     }
 
