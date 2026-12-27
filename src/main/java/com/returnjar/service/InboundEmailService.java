@@ -30,7 +30,7 @@ public class InboundEmailService {
     }
 
     public ImportView receive(String alias, String timestamp, String signature, byte[] raw) {
-        if (alias == null || !alias.matches("[A-Za-z0-9_-]{8,64}")) {
+        if (alias == null || !alias.matches("[a-za-z0-9_-]{8,64}")) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid inbound email request");
         }
         verifySignature(timestamp, signature, timestamp + "." + alias + ".", raw);
@@ -40,7 +40,7 @@ public class InboundEmailService {
     public ImportView receiveShared(String sender, String timestamp, String signature, byte[] raw) {
         String normalizedSender = sender == null ? "" : sender.trim().toLowerCase(Locale.ROOT);
         if (normalizedSender.length() > 254
-            || !normalizedSender.matches("^[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?(?:\\.[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?)+$")) {
+            || !normalizedSender.matches("^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$")) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid forwarding sender");
         }
         verifySignature(timestamp, signature, timestamp + "." + normalizedSender + ".", raw);
