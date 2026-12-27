@@ -2,6 +2,8 @@ package com.returnjar.service;
 
 import com.returnjar.model.ImportView;
 import org.springframework.beans.factory.annotation.Value;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -17,6 +19,7 @@ import java.util.Locale;
 
 @Service
 public class InboundEmailService {
+    private static final Logger log = LoggerFactory.getLogger(InboundEmailService.class);
     private static final long MAX_CLOCK_SKEW_SECONDS = 300;
     private final String signingKey;
     private final ImportService imports;
@@ -49,6 +52,7 @@ public class InboundEmailService {
 
     private void verifySignature(String timestamp, String signature, String prefix, byte[] raw) {
         if (signingKey.isBlank()) {
+            log.error("Inbound email signature rejected: reason=missing_signing_key");
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Inbound email is not configured");
         }
         if (raw == null || raw.length == 0 || raw.length > 10 * 1024 * 1024) {
@@ -58,16 +62,21 @@ public class InboundEmailService {
         try {
             seconds = Long.parseLong(timestamp);
         } catch (NumberFormatException | NullPointerException exception) {
+            log.warn("Inbound email signature rejected: reason=invalid_timestamp rawBytes={}", raw.length);
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid request signature");
         }
         long now = Instant.now().getEpochSecond();
-        if (seconds < now - MAX_CLOCK_SKEW_SECONDS || seconds > now + MAX_CLOCK_SKEW_SECONDS) {
+        long ageSeconds = now - seconds;
+        if (Math.abs(ageSeconds) > MAX_CLOCK_SKEW_SECONDS) {
+            log.warn("Inbound email signature rejected: reason=timestamp_out_of_window ageSeconds={} rawBytes={}", ageSeconds, raw.length);
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid request signature");
         }
         String expected = "v1=" + HexFormat.of().formatHex(sign(prefix, raw));
         if (signature == null || !MessageDigest.isEqual(
             expected.getBytes(StandardCharsets.US_ASCII),
             signature.getBytes(StandardCharsets.US_ASCII))) {
+            log.warn("Inbound email signature rejected: reason=signature_mismatch rawBytes={} signaturePresent={}",
+                raw.length, signature != null && !signature.isBlank());
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid request signature");
         }
     }
