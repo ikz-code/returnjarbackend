@@ -1,8 +1,8 @@
-# ReturnJar shared inbound email worker
+# ReturnJar inbound email worker
 
 Every ReturnJar customer forwards retailer order, return, and refund messages to
-one shared address: `forwardorders@returnjar.com` (or the same local part on
-the configured ReturnJar email domain).
+one shared address: `orders@returnjar.com` (or the same local part on the
+configured ReturnJar email domain).
 
 The Worker uses the SMTP envelope sender (`message.from`) as the forwarding
 customer identity. It does not use the retailer's RFC 822 `From:` header for
@@ -25,13 +25,11 @@ Keep the signing key secret on both sides; never commit it to this repository.
 
 ## Routing
 
-Configure Cloudflare Email Routing to this Email Worker. The shared recipient
-`forwardorders@returnjar.com` is ingested into ReturnJar. The existing
-`orders@returnjar.com` address continues forwarding to the configured
-`GMAIL_FORWARD_TO` destination for backward compatibility; it is not used for
-ReturnJar account matching. The Worker posts shared-address mail to
-`POST /api/inbound/email/shared` and signs the timestamp, normalized SMTP
-envelope sender, and raw RFC 822 message with HMAC-SHA256.
+Configure Cloudflare Email Routing to this Email Worker. The single accepted
+ReturnJar recipient is `orders@returnjar.com`. The Worker posts matching mail
+to `POST /api/inbound/email/shared` and signs the timestamp, normalized SMTP
+envelope sender, and raw RFC 822 message with HMAC-SHA256. Other recipients,
+including the retired `forwardorders@` alias, are rejected.
 
 The backend validates the signature and sender, creates a deduplicated review
 draft under the matching account, and requires the shopper to approve it before
