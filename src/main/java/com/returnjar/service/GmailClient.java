@@ -25,7 +25,7 @@ public class GmailClient {
         this.client = builder.baseUrl(API).build();
     }
 
-    public List<GmailMessage> search(String accessToken, int days) {
+    public List<GmailMessage> search(String accessToken, int days, String retailer) {
         try {
             List<GmailMessage> messages = new ArrayList<>();
             String pageToken = null;
@@ -34,7 +34,7 @@ public class GmailClient {
                 JsonNode result = client.get()
                     .uri(uri -> {
                         var builder = uri.path("/messages")
-                            .queryParam("q", "newer_than:" + days + "d {return refund}")
+                            .queryParam("q", "newer_than:" + days + "d {return refund exchange RMA} \"" + retailer.replace("\\", "\\\\").replace("\"", "\\\"") + "\"")
                             .queryParam("maxResults", PAGE_SIZE);
                         if (currentPageToken != null) {
                             builder.queryParam("pageToken", currentPageToken);
