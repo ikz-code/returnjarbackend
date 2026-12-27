@@ -52,6 +52,7 @@ public class InboundEmailService {
 
     private void verifySignature(String timestamp, String signature, String prefix, byte[] raw) {
         if (signingKey.isBlank()) {
+            log.error("Inbound email signature rejected: reason=missing_signing_key");
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Inbound email is not configured");
         }
         if (raw == null || raw.length == 0 || raw.length > 10 * 1024 * 1024) {
