@@ -10,5 +10,6 @@ public record ImportCandidate(
     LocalDate returnDeadline,
     BigDecimal refundAmount,
     String currency,
-    double confidence
+    double confidence,
+    ReturnStatus detectedStatus
 ) {}
