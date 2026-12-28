@@ -107,33 +107,45 @@ public class ImportService {
     }
 
     @Transactional
-    public ImportView importForwarded(String alias, byte[] raw) {
+    public ReturnView importForwarded(String alias, byte[] raw) {
         EmailParser.ParsedMessage message = parseEmail(raw, HttpStatus.BAD_REQUEST);
-        if (!(message.returnRelated() || message.orderRelated())
-            || (message.candidate().itemName() == null
-                && message.candidate().orderReference() == null
-                && message.candidate().returnDeadline() == null)) {
+        if (!(message.returnRelated() || message.orderRelated())) {
             throw new ResponseStatusException(
-                HttpStatus.UNPROCESSABLE_ENTITY, "Forwarded email does not contain recognizable return details");
+                HttpStatus.UNPROCESSABLE_ENTITY, "Forwarded email is not order- or return-related");
         }
         AccountRepository.AccountProfile account = accounts.findByInboxAlias(alias)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Inbox alias not found"));
-        return createImport(account.email(), "FORWARDED", safeMessageId(message.messageId(), raw), message.candidate());
+        return createForwardedReturn(account.email(), message.candidate());
     }
 
     @Transactional
-    public ImportView importForwardedFromSender(String senderEmail, byte[] raw) {
+    public ReturnView importForwardedFromSender(String senderEmail, byte[] raw) {
         EmailParser.ParsedMessage message = parseEmail(raw, HttpStatus.BAD_REQUEST);
-        // Keep order/return relevance as the safety gate, but do not discard a genuine
-        // forwarded order email just because its retailer template hides fields in HTML
-        // or nested MIME content. Low-confidence drafts remain review-only.
         if (!(message.returnRelated() || message.orderRelated())) {
             throw new ResponseStatusException(
                 HttpStatus.UNPROCESSABLE_ENTITY, "Forwarded email is not order- or return-related");
         }
         AccountRepository.AccountProfile account = accounts.findProfileByEmail(senderEmail.trim().toLowerCase(java.util.Locale.ROOT))
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Forwarding sender is not a ReturnJar account"));
-        return createImport(account.email(), "FORWARDED", safeMessageId(message.messageId(), raw), message.candidate());
+        return createForwardedReturn(account.email(), message.candidate());
+    }
+
+    private ReturnView createForwardedReturn(String email, ImportCandidate candidate) {
+        if (candidate.retailer() == null || candidate.retailer().isBlank()
+            || ((candidate.itemName() == null || candidate.itemName().isBlank())
+                && (candidate.orderReference() == null || candidate.orderReference().isBlank()))) {
+            throw new ResponseStatusException(
+                HttpStatus.UNPROCESSABLE_ENTITY,
+                "ReturnJar could not identify the retailer and order item. Add the order manually if needed.");
+        }
+        CreateReturnRequest request = new CreateReturnRequest(
+            candidate.retailer(), candidate.itemName(), candidate.orderReference(),
+            null, candidate.returnDeadline(), null, candidate.refundAmount(), candidate.currency());
+        ReturnView saved = returns.create(email, request);
+        if (candidate.detectedStatus() != null) {
+            saved = returns.applyImportedStatus(email, saved.id(), candidate.detectedStatus());
+        }
+        return saved;
     }
 
     public List<ImportView> list(String email) {
