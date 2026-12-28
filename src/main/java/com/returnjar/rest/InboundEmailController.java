@@ -27,7 +27,7 @@ public class InboundEmailController {
     }
 
     @PostMapping(path = "/shared", consumes = {MediaType.APPLICATION_OCTET_STREAM_VALUE, "message/rfc822"})
-    public ReturnView receiveShared(
+    public ImportView receiveShared(
         @RequestHeader(value = "X-Returnjar-Sender", required = false) String sender,
         @RequestHeader(value = "X-Returnjar-Timestamp", required = false) String timestamp,
         @RequestHeader(value = "X-Returnjar-Signature", required = false) String signature,
@@ -57,7 +57,7 @@ public class InboundEmailController {
     }
 
     @PostMapping(path = "/{alias}", consumes = {MediaType.APPLICATION_OCTET_STREAM_VALUE, "message/rfc822"})
-    public ReturnView receive(
+    public ImportView receive(
         @PathVariable String alias,
         @RequestHeader(value = "X-Returnjar-Timestamp", required = false) String timestamp,
         @RequestHeader(value = "X-Returnjar-Signature", required = false) String signature,
