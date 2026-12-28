@@ -77,6 +77,14 @@ public class ReturnRepository {
             """, itemName, reason, returnDeadline, refundAmount, currency, returnId, userId);
     }
 
+    public int updateImportedStatus(UUID userId, UUID returnId, ReturnStatus status) {
+        return jdbc.update("""
+            UPDATE tracked_returns
+            SET status = ?, version = version + 1, updated_at = now()
+            WHERE id = ? AND user_id = ?
+            """, status.name(), returnId, userId);
+    }
+
     public void updateOrderPurchaseDate(UUID userId, UUID orderId, LocalDate purchasedAt) {
         if (purchasedAt != null) {
             jdbc.update("UPDATE orders SET purchased_at = ? WHERE id = ? AND user_id = ?",
