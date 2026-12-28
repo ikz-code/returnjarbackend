@@ -46,9 +46,12 @@ export default {
       keyFingerprint = await fingerprintSecret(signingKey);
 
       const recipient = (message.to || "").trim().toLowerCase();
-      const expectedRecipient = `orders@${emailDomain}`.toLowerCase();
-      if (recipient !== expectedRecipient) {
-        throw new Error("Recipient does not match the ReturnJar orders address");
+      const acceptedRecipients = new Set([
+        `forwardorders@${emailDomain}`.toLowerCase(),
+        `orders@${emailDomain}`.toLowerCase(), // Backward compatibility during the address transition.
+      ]);
+      if (!acceptedRecipients.has(recipient)) {
+        throw new Error("Recipient does not match a supported ReturnJar forwarding address");
       }
 
       const sender = normalizeSender(message.from);
