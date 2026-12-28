@@ -96,7 +96,7 @@ class ImportServiceTest {
         org.mockito.Mockito.verify(imports).addDraft(
             org.mockito.ArgumentMatchers.eq(importId),
             org.mockito.ArgumentMatchers.eq(userId),
-            org.mockito.ArgumentMatchers.argThat(candidate -> candidate.confidence() == 0.0));
+            org.mockito.ArgumentMatchers.argThat(candidate -> candidate.confidence() == 0.25 && "Amazon".equals(candidate.retailer())));
     }
 
     @Test
