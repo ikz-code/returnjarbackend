@@ -233,9 +233,11 @@ public class ImportService {
         try {
             return parser.parseEmail(raw);
         } catch (IllegalArgumentException exception) {
-            log.warn("Inbound email rejected: reason=mime_parse_failure, exceptionType={}",
+            log.warn("Inbound email rejected: reason=mime_parse_failure, bodyBytes={}, exceptionType={}",
+                raw == null ? 0 : raw.length,
                 exception.getCause() == null ? exception.getClass().getSimpleName()
-                    : exception.getCause().getClass().getSimpleName());
+                    : exception.getCause().getClass().getSimpleName(),
+                exception);
             throw new ResponseStatusException(invalidInputStatus, "The email could not be parsed");
         }
     }

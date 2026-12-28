@@ -34,6 +34,7 @@ public class InboundEmailService {
 
     public ReturnView receive(String alias, String timestamp, String signature, byte[] raw) {
         if (alias == null || !alias.matches("[A-Za-z0-9_-]{8,64}")) {
+            log.warn("Inbound email rejected: reason=invalid_alias_format");
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid inbound email request");
         }
         verifySignature(timestamp, signature, timestamp + "." + alias + ".", raw, "unavailable");
@@ -68,6 +69,8 @@ public class InboundEmailService {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Inbound email is not configured");
         }
         if (raw == null || raw.length == 0 || raw.length > 10 * 1024 * 1024) {
+            log.warn("Inbound email rejected: reason=invalid_body_size, bodyBytes={}",
+                raw == null ? 0 : raw.length);
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid inbound email request");
         }
         long seconds;
