@@ -225,4 +225,53 @@ class ReturnServiceTest {
             org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.isNull(),
             org.mockito.ArgumentMatchers.eq("USD"));
     }
+
+    @Test
+    void advancesExistingReturnWhenLaterEmailConfirmsRefund() {
+        AccountRepository accounts = mock(AccountRepository.class);
+        ReturnRepository returns = mock(ReturnRepository.class);
+        ReturnService service = new ReturnService(accounts, returns);
+        UUID userId = UUID.randomUUID();
+        UUID returnId = UUID.randomUUID();
+        ReturnView current = new ReturnView(
+            returnId, "Amazon", "Winter jacket", "ORDER-12345", LocalDate.of(2026, 12, 1),
+            ReturnStatus.REFUND_PENDING, null, LocalDate.of(2027, 1, 10), false,
+            new BigDecimal("129.00"), "USD", true, 2L, Instant.now(), Instant.now());
+        ReturnView completed = new ReturnView(
+            returnId, "Amazon", "Winter jacket", "ORDER-12345", LocalDate.of(2026, 12, 1),
+            ReturnStatus.COMPLETED, null, LocalDate.of(2027, 1, 10), false,
+            new BigDecimal("129.00"), "USD", true, 3L, Instant.now(), Instant.now());
+        when(accounts.findIdByEmail("shopper@example.test")).thenReturn(Optional.of(userId));
+        when(returns.findByOwner("shopper@example.test", returnId)).thenReturn(Optional.of(current), Optional.of(completed));
+        when(returns.updateImportedStatus(userId, returnId, ReturnStatus.COMPLETED)).thenReturn(1);
+
+        ReturnView result = service.applyImportedStatus("shopper@example.test", returnId, ReturnStatus.COMPLETED);
+
+        assertEquals(ReturnStatus.COMPLETED, result.status());
+        verify(returns).updateImportedStatus(userId, returnId, ReturnStatus.COMPLETED);
+        verify(returns).addEvent(userId, returnId, "STATUS_UPDATED_FROM_EMAIL",
+            "Return progress updated from a later retailer email.");
+    }
+
+    @Test
+    void doesNotMoveReturnStatusBackwardsFromLaterOlderEmail() {
+        AccountRepository accounts = mock(AccountRepository.class);
+        ReturnRepository returns = mock(ReturnRepository.class);
+        ReturnService service = new ReturnService(accounts, returns);
+        UUID userId = UUID.randomUUID();
+        UUID returnId = UUID.randomUUID();
+        ReturnView completed = new ReturnView(
+            returnId, "Amazon", "Winter jacket", "ORDER-12345", LocalDate.of(2026, 12, 1),
+            ReturnStatus.COMPLETED, null, LocalDate.of(2027, 1, 10), false,
+            new BigDecimal("129.00"), "USD", true, 3L, Instant.now(), Instant.now());
+        when(accounts.findIdByEmail("shopper@example.test")).thenReturn(Optional.of(userId));
+        when(returns.findByOwner("shopper@example.test", returnId)).thenReturn(Optional.of(completed));
+
+        ReturnView result = service.applyImportedStatus("shopper@example.test", returnId, ReturnStatus.TO_RETURN);
+
+        assertEquals(ReturnStatus.COMPLETED, result.status());
+        verify(returns, never()).updateImportedStatus(
+            org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+    }
+
 }
