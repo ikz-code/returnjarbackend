@@ -47,11 +47,12 @@ public class ImportRepository {
         jdbc.update("""
             INSERT INTO email_import_items
                 (id, import_id, user_id, retailer, item_name, order_reference,
-                 return_deadline, refund_amount, currency, confidence)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 return_deadline, refund_amount, currency, confidence, detected_status)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, UUID.randomUUID(), importId, userId, retailer, candidate.itemName(),
             candidate.orderReference(), candidate.returnDeadline(), candidate.refundAmount(),
-            candidate.currency(), candidate.confidence());
+            candidate.currency(), candidate.confidence(),
+            candidate.detectedStatus() == null ? null : candidate.detectedStatus().name());
     }
 
     public List<UUID> findIdsForOwner(String email) {
@@ -80,7 +81,7 @@ public class ImportRepository {
     public Optional<ImportDraftView> findDraftForUpdate(String email, UUID importId, UUID itemId) {
         return jdbc.query("""
                 SELECT d.id, d.retailer, d.item_name, d.order_reference, d.return_deadline,
-                       d.refund_amount, d.currency, d.confidence, d.review_state, d.version, d.return_id
+                       d.refund_amount, d.currency, d.confidence, d.review_state, d.version, d.return_id, d.detected_status
                 FROM email_import_items d
                 JOIN email_imports i ON i.id = d.import_id
                 JOIN app_users u ON u.id = d.user_id
@@ -125,7 +126,7 @@ public class ImportRepository {
     private List<ImportDraftView> findDrafts(String email, UUID importId) {
         return jdbc.query("""
                 SELECT d.id, d.retailer, d.item_name, d.order_reference, d.return_deadline,
-                       d.refund_amount, d.currency, d.confidence, d.review_state, d.version, d.return_id
+                       d.refund_amount, d.currency, d.confidence, d.review_state, d.version, d.return_id, d.detected_status
                 FROM email_import_items d
                 WHERE d.user_id = (SELECT id FROM app_users WHERE email = ?) AND d.import_id = ?
                 ORDER BY d.created_at ASC
@@ -146,7 +147,8 @@ public class ImportRepository {
             rs.getDouble("confidence"),
             rs.getString("review_state"),
             rs.getLong("version"),
-            rs.getObject("return_id", UUID.class));
+            rs.getObject("return_id", UUID.class),
+            rs.getString("detected_status") == null ? null : com.returnjar.model.ReturnStatus.valueOf(rs.getString("detected_status")));
     }
 
     public record CreatedImport(UUID id, boolean created) {}
