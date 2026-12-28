@@ -36,21 +36,33 @@ public class InboundEmailService {
         if (alias == null || !alias.matches("[A-Za-z0-9_-]{8,64}")) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid inbound email request");
         }
-        verifySignature(timestamp, signature, timestamp + "." + alias + ".", raw);
+        verifySignature(timestamp, signature, timestamp + "." + alias + ".", raw, "unavailable");
         return imports.importForwarded(alias, raw);
     }
 
     public ImportView receiveShared(String sender, String timestamp, String signature, byte[] raw) {
+        return receiveShared(sender, timestamp, signature, raw, null);
+    }
+
+    public ImportView receiveShared(
+        String sender, String timestamp, String signature, byte[] raw, String workerKeyFingerprint
+    ) {
         String normalizedSender = sender == null ? "" : sender.trim().toLowerCase(Locale.ROOT);
         if (normalizedSender.length() > 254
             || !normalizedSender.matches("^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$")) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid forwarding sender");
         }
-        verifySignature(timestamp, signature, timestamp + "." + normalizedSender + ".", raw);
+        String normalizedFingerprint = workerKeyFingerprint != null
+            && workerKeyFingerprint.matches("[a-fA-F0-9]{12}")
+            ? workerKeyFingerprint.toLowerCase(Locale.ROOT)
+            : "unavailable";
+        verifySignature(timestamp, signature, timestamp + "." + normalizedSender + ".", raw, normalizedFingerprint);
         return imports.importForwardedFromSender(normalizedSender, raw);
     }
 
-    private void verifySignature(String timestamp, String signature, String prefix, byte[] raw) {
+    private void verifySignature(
+        String timestamp, String signature, String prefix, byte[] raw, String workerKeyFingerprint
+    ) {
         if (signingKey.isBlank()) {
             log.error("Inbound email signature rejected: reason=missing_signing_key");
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Inbound email is not configured");
@@ -62,23 +74,23 @@ public class InboundEmailService {
         try {
             seconds = Long.parseLong(timestamp);
         } catch (NumberFormatException | NullPointerException exception) {
-            log.warn("Inbound email signature rejected: reason=invalid_timestamp, keyFingerprint={}, bodyBytes={}",
-                keyFingerprint(), raw.length);
+            log.warn("Inbound email signature rejected: reason=invalid_timestamp, backendKeyFingerprint={}, workerKeyFingerprint={}, bodyBytes={}",
+                keyFingerprint(), workerKeyFingerprint, raw.length);
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid request signature");
         }
         long now = Instant.now().getEpochSecond();
         long ageSeconds = now - seconds;
         if (Math.abs(ageSeconds) > MAX_CLOCK_SKEW_SECONDS) {
-            log.warn("Inbound email signature rejected: reason=timestamp_out_of_window, keyFingerprint={}, timestampAgeSeconds={}, bodyBytes={}",
-                keyFingerprint(), ageSeconds, raw.length);
+            log.warn("Inbound email signature rejected: reason=timestamp_out_of_window, backendKeyFingerprint={}, workerKeyFingerprint={}, timestampAgeSeconds={}, bodyBytes={}",
+                keyFingerprint(), workerKeyFingerprint, ageSeconds, raw.length);
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid request signature");
         }
         String expected = "v1=" + HexFormat.of().formatHex(sign(prefix, raw));
         if (signature == null || !MessageDigest.isEqual(
             expected.getBytes(StandardCharsets.US_ASCII),
             signature.getBytes(StandardCharsets.US_ASCII))) {
-            log.warn("Inbound email signature rejected: reason=signature_mismatch, keyFingerprint={}, timestampAgeSeconds={}, bodyBytes={}",
-                keyFingerprint(), ageSeconds, raw.length);
+            log.warn("Inbound email signature rejected: reason=signature_mismatch, backendKeyFingerprint={}, workerKeyFingerprint={}, timestampAgeSeconds={}, bodyBytes={}",
+                keyFingerprint(), workerKeyFingerprint, ageSeconds, raw.length);
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid request signature");
         }
     }
