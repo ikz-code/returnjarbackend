@@ -110,29 +110,29 @@ public class ImportService {
     }
 
     @Transactional
-    public ReturnView importForwarded(String alias, byte[] raw) {
+    public ImportView importForwarded(String alias, byte[] raw) {
         EmailParser.ParsedMessage message = parseEmail(raw, HttpStatus.BAD_REQUEST);
         if (!(message.returnRelated() || message.orderRelated())) {
-            log.warn("Inbound email rejected: reason=unrelated_message");
-            throw new ResponseStatusException(
-                HttpStatus.UNPROCESSABLE_ENTITY, "Forwarded email is not order- or return-related");
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                "Forwarded email is not order- or return-related");
         }
         AccountRepository.AccountProfile account = accounts.findByInboxAlias(alias)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Inbox alias not found"));
-        return createForwardedReturn(account.email(), message.candidate());
+        return createImport(account.email(), "FORWARDED", sha256(raw), message.candidate());
     }
 
     @Transactional
-    public ReturnView importForwardedFromSender(String senderEmail, byte[] raw) {
+    public ImportView importForwardedFromSender(String senderEmail, byte[] raw) {
         EmailParser.ParsedMessage message = parseEmail(raw, HttpStatus.BAD_REQUEST);
         if (!(message.returnRelated() || message.orderRelated())) {
-            log.warn("Inbound email rejected: reason=unrelated_message");
-            throw new ResponseStatusException(
-                HttpStatus.UNPROCESSABLE_ENTITY, "Forwarded email is not order- or return-related");
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                "Forwarded email is not order- or return-related");
         }
-        AccountRepository.AccountProfile account = accounts.findProfileByEmail(senderEmail.trim().toLowerCase(java.util.Locale.ROOT))
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Forwarding sender is not a ReturnJar account"));
-        return createForwardedReturn(account.email(), message.candidate());
+        AccountRepository.AccountProfile account = accounts.findProfileByEmail(
+            senderEmail.trim().toLowerCase(java.util.Locale.ROOT))
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                "Forwarding sender is not a ReturnJar account"));
+        return createImport(account.email(), "FORWARDED", sha256(raw), message.candidate());
     }
 
     private ReturnView createForwardedReturn(String email, ImportCandidate candidate) {
