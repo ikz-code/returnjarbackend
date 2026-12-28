@@ -118,7 +118,7 @@ public class ImportService {
         }
         AccountRepository.AccountProfile account = accounts.findByInboxAlias(alias)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Inbox alias not found"));
-        return createImport(account.email(), "FORWARDED", sha256(raw), message.candidate());
+        return saveForwardedEmail(account.email(), raw, message.candidate());
     }
 
     @Transactional
@@ -133,6 +133,27 @@ public class ImportService {
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                 "Forwarding sender is not a ReturnJar account"));
         return createImport(account.email(), "FORWARDED", sha256(raw), message.candidate());
+    }
+
+    private ImportView saveForwardedEmail(String email, byte[] raw, ImportCandidate candidate) {
+        ImportView activity = createImport(email, "FORWARDED", sha256(raw), candidate);
+        if (activity.items().isEmpty()) return activity;
+        ImportDraftView draft = activity.items().get(0);
+        boolean enoughToImport = candidate.retailer() != null && !candidate.retailer().isBlank()
+            && ((candidate.itemName() != null && !candidate.itemName().isBlank())
+                || (candidate.orderReference() != null && !candidate.orderReference().isBlank()));
+        if (!enoughToImport || !"REVIEW".equals(draft.reviewState())) return activity;
+
+        CreateReturnRequest request = new CreateReturnRequest(
+            candidate.retailer(), candidate.itemName(), candidate.orderReference(),
+            null, candidate.returnDeadline(), null, candidate.refundAmount(), candidate.currency());
+        ReturnView saved = returns.create(email, request);
+        if (candidate.detectedStatus() != null) {
+            saved = returns.applyImportedStatus(email, saved.id(), candidate.detectedStatus());
+        }
+        imports.approveDraft(activity.id(), draft.id(), draft.version(), saved.id());
+        imports.refreshStatus(activity.id());
+        return get(email, activity.id());
     }
 
     private ReturnView createForwardedReturn(String email, ImportCandidate candidate) {
