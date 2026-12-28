@@ -266,10 +266,10 @@ class EmailParserTest {
                 String item = "Test product " + retailer[0].replace(" ", "") + " " + wording;
                 String order = "RJ" + retailer[0].replaceAll("[^A-Za-z]", "").toUpperCase()
                     + String.format("%02d", wording);
-                String text = itemLabels[wording % itemLabels.length] + ": " + item + "\\n"
-                    + orderLabels[wording % orderLabels.length] + ": " + order + "\\n"
+                String text = itemLabels[wording % itemLabels.length] + ": " + item + "\n"
+                    + orderLabels[wording % orderLabels.length] + ": " + order + "\n"
                     + deadlineLabels[wording % deadlineLabels.length] + ": 2027-01-"
-                    + String.format("%02d", wording + 1) + "\\n"
+                    + String.format("%02d", wording + 1) + "\n"
                     + "Your return has been authorized.";
 
                 ImportCandidate candidate = parser.parseText(text, sender, "Return authorization");
