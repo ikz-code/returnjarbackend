@@ -82,10 +82,10 @@ class ImportServiceTest {
         byte[] raw = """
             From: orders@amazon.com
             Subject: Your order has shipped
+            Message-ID: <order-123@example.com>
             Content-Type: text/plain; charset=UTF-8
 
             Your order is on its way. Track your shipment.
-            Message-ID: <order-123@example.com>
             """.getBytes(StandardCharsets.UTF_8);
         ImportService service = new ImportService(
             accounts, imports, new EmailParser(), mock(OcrService.class),
