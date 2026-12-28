@@ -1,6 +1,7 @@
 package com.returnjar.service;
 
 import com.returnjar.model.ImportCandidate;
+import jakarta.mail.Message;
 import jakarta.mail.MessagingException;
 import jakarta.mail.Multipart;
 import jakarta.mail.Part;
@@ -17,6 +18,9 @@ import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Locale;
 import java.util.Properties;
+import java.io.StringReader;
+import javax.swing.text.html.HTMLEditorKit;
+import javax.swing.text.html.parser.ParserDelegator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -136,21 +140,62 @@ public class EmailParser {
     }
 
     private String extractText(Part part) throws MessagingException, IOException {
-        Object content = part.getContent();
-        if (content instanceof String text) {
-            return text;
+        if (part.isMimeType("text/plain")) {
+            Object content = part.getContent();
+            return content instanceof String text ? text : "";
         }
-        if (content instanceof Multipart multipart) {
-            StringBuilder output = new StringBuilder();
+        if (part.isMimeType("text/html")) {
+            Object content = part.getContent();
+            return content instanceof String html ? htmlToText(html) : "";
+        }
+        if (part.isMimeType("message/rfc822")) {
+            Object content = part.getContent();
+            if (content instanceof Part nested) {
+                return extractText(nested);
+            }
+            if (content instanceof Message[] messages) {
+                StringBuilder nestedText = new StringBuilder();
+                for (Message message : messages) {
+                    nestedText.append(extractText(message)).append('\n');
+                }
+                return nestedText.toString();
+            }
+            return "";
+        }
+        if (part.isMimeType("multipart/*")) {
+            Object content = part.getContent();
+            if (!(content instanceof Multipart multipart)) {
+                return "";
+            }
+            StringBuilder plainText = new StringBuilder();
+            StringBuilder htmlText = new StringBuilder();
             for (int i = 0; i < multipart.getCount(); i++) {
                 Part bodyPart = multipart.getBodyPart(i);
-                if (bodyPart.isMimeType("text/plain") || bodyPart.isMimeType("multipart/*")) {
-                    output.append(extractText(bodyPart)).append('\n');
+                if (bodyPart.isMimeType("text/plain")) {
+                    plainText.append(extractText(bodyPart)).append('\n');
+                } else if (bodyPart.isMimeType("text/html")) {
+                    htmlText.append(extractText(bodyPart)).append('\n');
+                } else if (bodyPart.isMimeType("multipart/*") || bodyPart.isMimeType("message/rfc822")) {
+                    String nested = extractText(bodyPart);
+                    if (!nested.isBlank()) {
+                        plainText.append(nested).append('\n');
+                    }
                 }
             }
-            return output.toString();
+            return plainText.isEmpty() ? htmlText.toString() : plainText.toString();
         }
         return "";
+    }
+
+    private static String htmlToText(String html) throws IOException {
+        StringBuilder text = new StringBuilder();
+        new ParserDelegator().parse(new StringReader(html), new HTMLEditorKit.ParserCallback() {
+            @Override
+            public void handleText(char[] data, int position) {
+                text.append(data).append(' ');
+            }
+        }, true);
+        return text.toString().replaceAll("\\s+", " ").trim();
     }
 
     private static String match(Pattern pattern, String text) {
