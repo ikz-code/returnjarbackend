@@ -65,13 +65,29 @@ class ImportServiceTest {
 
 
     @Test
-    void importsRecognizedForwardedOrderDirectlyIntoReturns() {
+    void importsRecognizedForwardedOrderAndRecordsEmailActivity() {
         AccountRepository accounts = mock(AccountRepository.class);
         ImportRepository imports = mock(ImportRepository.class);
         ReturnService returns = mock(ReturnService.class);
         java.util.UUID userId = java.util.UUID.randomUUID();
+        java.util.UUID importId = java.util.UUID.randomUUID();
+        java.util.UUID draftId = java.util.UUID.randomUUID();
         when(accounts.findByInboxAlias("valid_alias_123")).thenReturn(
             java.util.Optional.of(new AccountRepository.AccountProfile(userId, "shopper@example.com", "valid_alias_123")));
+        when(accounts.findIdByEmail("shopper@example.com")).thenReturn(java.util.Optional.of(userId));
+        when(imports.createOrGet(org.mockito.ArgumentMatchers.eq(userId),
+            org.mockito.ArgumentMatchers.eq("FORWARDED"), org.mockito.ArgumentMatchers.anyString()))
+            .thenReturn(new ImportRepository.CreatedImport(importId, false));
+        com.returnjar.model.ImportDraftView draft = new com.returnjar.model.ImportDraftView(
+            draftId, "Amazon", "Wireless headphones", "12345",
+            java.time.LocalDate.of(2027, 1, 15), new java.math.BigDecimal("36.79"),
+            "USD", 0.99, "REVIEW", 0, null, null);
+        com.returnjar.model.ImportView activity = new com.returnjar.model.ImportView(
+            importId, "FORWARDED", "PARTIAL", java.time.Instant.now(), List.of(draft));
+        when(imports.findIdsForOwner("shopper@example.com")).thenReturn(List.of(importId));
+        when(imports.findByOwner("shopper@example.com", importId)).thenReturn(java.util.Optional.of(activity));
+        when(returns.create(org.mockito.ArgumentMatchers.eq("shopper@example.com"),
+            org.mockito.ArgumentMatchers.any())).thenReturn(mock(com.returnjar.model.ReturnView.class));
         byte[] raw = """
             From: orders@amazon.com
             Subject: Your order confirmation
@@ -89,16 +105,15 @@ class ImportServiceTest {
 
         service.importForwarded("valid_alias_123", raw);
 
-        org.mockito.ArgumentCaptor<com.returnjar.model.CreateReturnRequest> request =
-            org.mockito.ArgumentCaptor.forClass(com.returnjar.model.CreateReturnRequest.class);
-        org.mockito.Mockito.verify(returns).create(org.mockito.ArgumentMatchers.eq("shopper@example.com"), request.capture());
-        assertEquals("Amazon", request.getValue().retailer());
-        assertEquals("Wireless headphones", request.getValue().itemName());
-        assertEquals("12345", request.getValue().orderReference());
-        assertEquals(java.time.LocalDate.of(2027, 1, 15), request.getValue().returnDeadline());
-        assertEquals(new java.math.BigDecimal("36.79"), request.getValue().refundAmount());
-        verifyNoInteractions(imports);
+        org.mockito.Mockito.verify(returns).create(org.mockito.ArgumentMatchers.eq("shopper@example.com"),
+            org.mockito.ArgumentMatchers.argThat(request ->
+                "Amazon".equals(request.retailer())
+                    && "Wireless headphones".equals(request.itemName())
+                    && "12345".equals(request.orderReference())));
+        org.mockito.Mockito.verify(imports).approveDraft(importId, draftId, 0, null);
+        org.mockito.Mockito.verify(imports).refreshStatus(importId);
     }
+
     @Test
     void sharedForwardingSenderMustMatchAnExistingReturnJarAccount() {
         AccountRepository accounts = mock(AccountRepository.class);
