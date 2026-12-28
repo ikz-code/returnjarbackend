@@ -377,7 +377,7 @@ public class EmailParser {
         if (!(message instanceof Message mailMessage)) {
             return null;
         }
-        java.util.Address[] from = mailMessage.getFrom();
+        jakarta.mail.Address[] from = mailMessage.getFrom();
         if (from == null || from.length == 0) {
             return null;
         }
