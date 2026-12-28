@@ -110,7 +110,6 @@ class EmailParserTest {
             MIME-Version: 1.0
             Content-Type: text/plain; charset=UTF-8
 
-            Retailer: Amazon
             Item: Wireless headphones
             Order number: 12345
             --outer--
@@ -119,6 +118,7 @@ class EmailParserTest {
         EmailParser.ParsedMessage message = parser.parseEmail(raw);
 
         org.junit.jupiter.api.Assertions.assertTrue(message.orderRelated());
+        assertEquals("Amazon", message.candidate().retailer());
         assertEquals("Wireless headphones", message.candidate().itemName());
         assertEquals("12345", message.candidate().orderReference());
     }
