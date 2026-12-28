@@ -5,6 +5,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.Customizer;
@@ -26,6 +27,20 @@ import java.util.Map;
 @Configuration
 public class SecurityConfig {
     @Bean
+    @Order(1)
+    SecurityFilterChain sharedInboundEmailSecurityFilterChain(HttpSecurity http) throws Exception {
+        http
+            .securityMatcher("/api/inbound/email/shared")
+            .cors(Customizer.withDefaults())
+            // This server-to-server route authenticates each request with its HMAC signature
+            // in InboundEmailService; browser session and CSRF cookies do not apply.
+            .csrf(csrf -> csrf.disable())
+            .authorizeHttpRequests(auth -> auth.anyRequest().permitAll());
+        return http.build();
+    }
+
+    @Bean
+    @Order(2)
     SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper objectMapper) throws Exception {
         http
             .cors(Customizer.withDefaults())
