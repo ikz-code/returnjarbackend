@@ -176,6 +176,9 @@ public class ImportService {
             currency);
 
         ReturnView created = returns.create(email, createRequest);
+        if (draft.detectedStatus() != null) {
+            created = returns.applyImportedStatus(email, created.id(), draft.detectedStatus());
+        }
         if (imports.approveDraft(importId, itemId, request.expectedVersion(), created.id()) != 1) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Import draft changed; reload and try again");
         }
