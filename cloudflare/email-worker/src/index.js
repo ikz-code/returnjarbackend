@@ -26,7 +26,7 @@ async function signMessage(secret, timestamp, sender, raw) {
 
 function normalizeSender(sender) {
   const normalized = (sender || "").trim().toLowerCase();
-  if (normalized.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) {
+  if (normalized.length > 254 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalized)) {
     throw new Error("Forwarding sender is not a valid email address");
   }
   return normalized;
@@ -71,6 +71,7 @@ export default {
           "X-Returnjar-Sender": sender,
           "X-Returnjar-Timestamp": timestamp,
           "X-Returnjar-Signature": signature,
+          "X-Returnjar-Key-Fingerprint": keyFingerprint,
         },
         body: raw,
         redirect: "error",
