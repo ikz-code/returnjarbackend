@@ -24,7 +24,8 @@ function getRecipientAlias(recipient, expectedDomain) {
   if (!match || match[2].toLowerCase() !== expectedDomain.toLowerCase()) {
     throw new Error("Recipient does not match the configured ReturnJar domain");
   }
-  if (!/^[a-f0-9]{36}$/.test(match[1])) {
+  // Match the backend's accepted alias format so older private aliases remain usable.
+  if (!/^[A-Za-z0-9_-]{8,64}$/.test(match[1])) {
     throw new Error("Recipient is not a valid private ReturnJar forwarding alias");
   }
   return match[1];
@@ -69,10 +70,14 @@ export default {
         },
       );
       if (!response.ok) {
+        console.error("ReturnJar API rejected forwarded email", { status: response.status });
         throw new Error(`ReturnJar API rejected the forwarded email (HTTP ${response.status})`);
       }
     } catch (error) {
-      console.error("ReturnJar inbound email delivery failed", error);
+      console.error(
+        "ReturnJar inbound email delivery failed",
+        error instanceof Error ? error.message : "unknown error",
+      );
       message.setReject("ReturnJar could not process this email. Please try forwarding it again.");
     }
   },
