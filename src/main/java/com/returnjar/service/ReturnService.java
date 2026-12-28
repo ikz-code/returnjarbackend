@@ -51,7 +51,9 @@ public class ReturnService {
         String currency = request.currency() == null || request.currency().isBlank()
             ? "USD" : request.currency().toUpperCase(Locale.ROOT);
         String reason = blankToNull(request.reason());
-        ReturnView existing = returns.findExistingItem(userId, orderId, itemName).orElse(null);
+        ReturnView existing = itemName == null
+            ? returns.findOnlyItemForOrder(userId, orderId).orElse(null)
+            : returns.findExistingItem(userId, orderId, itemName).orElse(null);
         if (existing != null) {
             returns.updateImportedItem(userId, existing.id(), itemName, reason,
                 request.returnDeadline(), request.refundAmount(), currency);
@@ -59,6 +61,11 @@ public class ReturnService {
             returns.addEvent(userId, existing.id(), "UPDATED_FROM_ORDER_IMPORT",
                 "Order details refreshed from a reviewed upload.");
             return get(email, existing.id());
+        }
+
+        if (itemName == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "Item name is required when the order has no single unambiguous tracked item");
         }
 
         UUID returnId = UUID.randomUUID();
