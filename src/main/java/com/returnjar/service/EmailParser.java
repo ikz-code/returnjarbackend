@@ -162,7 +162,14 @@ public class EmailParser {
                 }
                 return nestedText.toString();
             }
-            return "";
+            try (java.io.InputStream input = part.getInputStream()) {
+                return extractText(new MimeMessage(Session.getInstance(new Properties()), input));
+            }
+        }
+        if (isForwardedEmlAttachment(part)) {
+            try (java.io.InputStream input = part.getInputStream()) {
+                return extractText(new MimeMessage(Session.getInstance(new Properties()), input));
+            }
         }
         if (part.isMimeType("multipart/*")) {
             Object content = part.getContent();
@@ -173,20 +180,34 @@ public class EmailParser {
             StringBuilder htmlText = new StringBuilder();
             for (int i = 0; i < multipart.getCount(); i++) {
                 Part bodyPart = multipart.getBodyPart(i);
-                if (bodyPart.isMimeType("text/plain")) {
-                    plainText.append(extractText(bodyPart)).append('\n');
-                } else if (bodyPart.isMimeType("text/html")) {
-                    htmlText.append(extractText(bodyPart)).append('\n');
-                } else if (bodyPart.isMimeType("multipart/*") || bodyPart.isMimeType("message/rfc822")) {
-                    String nested = extractText(bodyPart);
-                    if (!nested.isBlank()) {
-                        plainText.append(nested).append('\n');
+                try {
+                    if (bodyPart.isMimeType("text/plain")) {
+                        plainText.append(extractText(bodyPart)).append('\n');
+                    } else if (bodyPart.isMimeType("text/html")) {
+                        htmlText.append(extractText(bodyPart)).append('\n');
+                    } else if (bodyPart.isMimeType("multipart/*") || bodyPart.isMimeType("message/rfc822")
+                        || isForwardedEmlAttachment(bodyPart)) {
+                        String nested = extractText(bodyPart);
+                        if (!nested.isBlank()) {
+                            plainText.append(nested).append('\n');
+                        }
+                    }
+                } catch (MessagingException | IOException exception) {
+                    // A malformed optional attachment must not discard readable order details
+                    // from the rest of the forwarded message.
+                    if (bodyPart.getFileName() == null) {
+                        throw exception;
                     }
                 }
             }
             return plainText.toString().isBlank() ? htmlText.toString() : plainText.toString();
         }
         return "";
+    }
+
+    private static boolean isForwardedEmlAttachment(Part part) throws MessagingException {
+        String fileName = part.getFileName();
+        return fileName != null && fileName.toLowerCase(Locale.ROOT).endsWith(".eml");
     }
 
     private static String htmlToText(String html) throws IOException {
