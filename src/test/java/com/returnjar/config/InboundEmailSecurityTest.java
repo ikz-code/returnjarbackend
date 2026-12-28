@@ -67,7 +67,10 @@ class InboundEmailSecurityTest {
     @Test
     void internalErrorDispatchPreservesOriginalBadRequestStatus() throws Exception {
         mockMvc.perform(get("/error")
-                .dispatcherType(DispatcherType.ERROR)
+                .with(request -> {
+                    request.setDispatcherType(DispatcherType.ERROR);
+                    return request;
+                })
                 .requestAttr(RequestDispatcher.ERROR_STATUS_CODE, HttpStatus.BAD_REQUEST.value())
                 .requestAttr(RequestDispatcher.ERROR_REQUEST_URI, "/api/inbound/email/shared")
                 .requestAttr(RequestDispatcher.ERROR_MESSAGE, "Missing required inbound header"))
