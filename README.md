@@ -45,7 +45,7 @@ The database must be reachable from the container; `localhost` inside the contai
 
 ### Optional integrations
 
-Set `RETURNS_EMAIL_DOMAIN=returnjar.com` and `RETURNS_EMAIL_SIGNING_KEY` to enable the shared inbound address `forwardorders@returnjar.com`. The Cloudflare Email Worker signs the timestamp, normalized SMTP envelope sender, and raw message with HMAC-SHA256, then sends `X-Returnjar-Sender`, `X-Returnjar-Timestamp`, and `X-Returnjar-Signature` to `POST /api/inbound/email/shared`. The backend matches the envelope sender to an existing ReturnJar account email; it does not create or expose per-user forwarding aliases. Requests outside the five-minute clock window are rejected. Set `RETURNS_TESSERACT_COMMAND` if the Tesseract executable is not named `tesseract`.
+Set `RETURNS_EMAIL_DOMAIN=returnjar.com` and `RETURNS_EMAIL_SIGNING_KEY` to enable the shared inbound address `orders@returnjar.com`. The Cloudflare Email Worker signs the timestamp, normalized SMTP envelope sender, and raw message with HMAC-SHA256, then sends `X-Returnjar-Sender`, `X-Returnjar-Timestamp`, and `X-Returnjar-Signature` to `POST /api/inbound/email/shared`. The backend matches the envelope sender to an existing ReturnJar account email; it does not create or expose per-user forwarding aliases. Requests outside the five-minute clock window are rejected. Set `RETURNS_TESSERACT_COMMAND` if the Tesseract executable is not named `tesseract`.
 
 ### Password reset email
 
