@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -32,8 +33,9 @@ public class InboundEmailDiagnosticsFilter extends OncePerRequestFilter {
         String diagnosticId = UUID.randomUUID().toString();
         long startedAt = System.nanoTime();
         String route = request.getRequestURI().endsWith("/shared") ? "shared" : "private-alias";
+        MDC.put("inboundDiagnosticId", diagnosticId);
         log.info(
-            "Inbound email HTTP request started: diagnosticId={}, method={}, route={}, contentType={}, contentLength={}, timestampHeaderPresent={}, signatureHeaderPresent={}, senderHeaderPresent={}, keyFingerprintHeaderPresent={}",
+            "Inbound email HTTP request started: diagnosticId={}, method={}, route={}, contentType={}, contentLength={}, timestampHeaderPresent={}, signatureHeaderPresent={}, senderHeaderPresent={}, keyFingerprintHeaderPresent={},
             diagnosticId,
             request.getMethod(),
             route,
@@ -67,6 +69,7 @@ public class InboundEmailDiagnosticsFilter extends OncePerRequestFilter {
                 log.info("Inbound email HTTP request completed: diagnosticId={}, status={}, elapsedMillis={}",
                     diagnosticId, status, elapsedMillis);
             }
+            MDC.remove("inboundDiagnosticId");
         }
     }
 }
