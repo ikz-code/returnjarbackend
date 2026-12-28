@@ -33,12 +33,16 @@ public class InboundEmailService {
     }
 
     public ReturnView receive(String alias, String timestamp, String signature, byte[] raw) {
+        log.info("Inbound email service entered: route=private-alias, bodyBytes={}", raw == null ? 0 : raw.length);
         if (alias == null || !alias.matches("[A-Za-z0-9_-]{8,64}")) {
             log.warn("Inbound email rejected: reason=invalid_alias_format");
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid inbound email request");
         }
         verifySignature(timestamp, signature, timestamp + "." + alias + ".", raw, "unavailable");
-        return imports.importForwarded(alias, raw);
+        log.info("Inbound email signature verified: route=private-alias, bodyBytes={}", raw.length);
+        ReturnView result = imports.importForwarded(alias, raw);
+        log.info("Inbound email import completed: route=private-alias");
+        return result;
     }
 
     public ReturnView receiveShared(String sender, String timestamp, String signature, byte[] raw) {
@@ -48,6 +52,7 @@ public class InboundEmailService {
     public ReturnView receiveShared(
         String sender, String timestamp, String signature, byte[] raw, String workerKeyFingerprint
     ) {
+        log.info("Inbound email service entered: route=shared, bodyBytes={}", raw == null ? 0 : raw.length);
         String normalizedSender = sender == null ? "" : sender.trim().toLowerCase(Locale.ROOT);
         if (normalizedSender.length() > 254
             || !normalizedSender.matches("^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$")) {
@@ -58,12 +63,17 @@ public class InboundEmailService {
             ? workerKeyFingerprint.toLowerCase(Locale.ROOT)
             : "unavailable";
         verifySignature(timestamp, signature, timestamp + "." + normalizedSender + ".", raw, normalizedFingerprint);
-        return imports.importForwardedFromSender(normalizedSender, raw);
+        log.info("Inbound email signature verified: route=shared, bodyBytes={}", raw.length);
+        ReturnView result = imports.importForwardedFromSender(normalizedSender, raw);
+        log.info("Inbound email import completed: route=shared");
+        return result;
     }
 
     private void verifySignature(
         String timestamp, String signature, String prefix, byte[] raw, String workerKeyFingerprint
     ) {
+        log.debug("Inbound email signature validation started: bodyBytes={}, timestampPresent={}, signaturePresent={}",
+            raw == null ? 0 : raw.length, timestamp != null && !timestamp.isBlank(), signature != null && !signature.isBlank());
         if (signingKey.isBlank()) {
             log.error("Inbound email signature rejected: reason=missing_signing_key");
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Inbound email is not configured");
