@@ -69,6 +69,59 @@ class EmailParserTest {
         assertEquals("Winter jacket", message.candidate().itemName());
         assertEquals(LocalDate.of(2026, 6, 1), message.candidate().returnDeadline());
     }
+
+    @Test
+    void extractsOrderDetailsFromHtmlOnlyRetailerEmail() {
+        byte[] raw = """
+            From: orders@amazon.com
+            Subject: Your order confirmation
+            MIME-Version: 1.0
+            Content-Type: text/html; charset=UTF-8
+
+            <html><body><h1>Order confirmation</h1>
+            <p>Item: Wireless headphones</p><p>Order number: 12345</p>
+            </body></html>
+            """.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+
+        EmailParser.ParsedMessage message = parser.parseEmail(raw);
+
+        org.junit.jupiter.api.Assertions.assertTrue(message.orderRelated());
+        assertEquals("Wireless headphones", message.candidate().itemName());
+        assertEquals("12345", message.candidate().orderReference());
+    }
+
+    @Test
+    void extractsContentFromNestedForwardedRfc822Message() {
+        byte[] raw = """
+            From: shopper@example.com
+            Subject: Fwd: Your order confirmation
+            MIME-Version: 1.0
+            Content-Type: multipart/mixed; boundary="outer"
+
+            --outer
+            Content-Type: text/plain; charset=UTF-8
+
+            Forwarded message:
+            --outer
+            Content-Type: message/rfc822
+
+            From: orders@amazon.com
+            Subject: Your order confirmation
+            MIME-Version: 1.0
+            Content-Type: text/plain; charset=UTF-8
+
+            Item: Wireless headphones
+            Order number: 12345
+            --outer--
+            """.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+
+        EmailParser.ParsedMessage message = parser.parseEmail(raw);
+
+        org.junit.jupiter.api.Assertions.assertTrue(message.orderRelated());
+        assertEquals("Wireless headphones", message.candidate().itemName());
+        assertEquals("12345", message.candidate().orderReference());
+    }
+
     @Test
     void marksUnrelatedEmailAsIneligibleForGmailImport() {
         byte[] raw = """
