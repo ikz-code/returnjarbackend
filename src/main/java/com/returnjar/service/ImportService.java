@@ -111,27 +111,49 @@ public class ImportService {
 
     @Transactional
     public ReturnView importForwarded(String alias, byte[] raw) {
+        log.info("Forwarded email import started: route=private-alias, bodyBytes={}", raw == null ? 0 : raw.length);
         EmailParser.ParsedMessage message = parseEmail(raw, HttpStatus.BAD_REQUEST);
+        log.info("Forwarded email parsed: route=private-alias, returnRelated={}, orderRelated={}, retailerPresent={}, itemPresent={}, orderReferencePresent={}, deadlinePresent={}, statusPresent={}",
+            message.returnRelated(), message.orderRelated(),
+            message.candidate().retailer() != null && !message.candidate().retailer().isBlank(),
+            message.candidate().itemName() != null && !message.candidate().itemName().isBlank(),
+            message.candidate().orderReference() != null && !message.candidate().orderReference().isBlank(),
+            message.candidate().returnDeadline() != null, message.candidate().detectedStatus() != null);
         if (!(message.returnRelated() || message.orderRelated())) {
             log.warn("Inbound email rejected: reason=unrelated_message");
             throw new ResponseStatusException(
                 HttpStatus.UNPROCESSABLE_ENTITY, "Forwarded email is not order- or return-related");
         }
         AccountRepository.AccountProfile account = accounts.findByInboxAlias(alias)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Inbox alias not found"));
+            .orElseThrow(() -> {
+                log.warn("Forwarded email account lookup failed: route=private-alias, reason=alias_not_found");
+                return new ResponseStatusException(HttpStatus.NOT_FOUND, "Inbox alias not found");
+            });
+        log.info("Forwarded email account resolved: route=private-alias");
         return createForwardedReturn(account.email(), message.candidate());
     }
 
     @Transactional
     public ReturnView importForwardedFromSender(String senderEmail, byte[] raw) {
+        log.info("Forwarded email import started: route=shared, bodyBytes={}", raw == null ? 0 : raw.length);
         EmailParser.ParsedMessage message = parseEmail(raw, HttpStatus.BAD_REQUEST);
+        log.info("Forwarded email parsed: route=shared, returnRelated={}, orderRelated={}, retailerPresent={}, itemPresent={}, orderReferencePresent={}, deadlinePresent={}, statusPresent={}",
+            message.returnRelated(), message.orderRelated(),
+            message.candidate().retailer() != null && !message.candidate().retailer().isBlank(),
+            message.candidate().itemName() != null && !message.candidate().itemName().isBlank(),
+            message.candidate().orderReference() != null && !message.candidate().orderReference().isBlank(),
+            message.candidate().returnDeadline() != null, message.candidate().detectedStatus() != null);
         if (!(message.returnRelated() || message.orderRelated())) {
             log.warn("Inbound email rejected: reason=unrelated_message");
             throw new ResponseStatusException(
                 HttpStatus.UNPROCESSABLE_ENTITY, "Forwarded email is not order- or return-related");
         }
         AccountRepository.AccountProfile account = accounts.findProfileByEmail(senderEmail.trim().toLowerCase(java.util.Locale.ROOT))
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Forwarding sender is not a ReturnJar account"));
+            .orElseThrow(() -> {
+                log.warn("Forwarded email account lookup failed: route=shared, reason=sender_not_registered");
+                return new ResponseStatusException(HttpStatus.NOT_FOUND, "Forwarding sender is not a ReturnJar account");
+            });
+        log.info("Forwarded email account resolved: route=shared");
         return createForwardedReturn(account.email(), message.candidate());
     }
 
@@ -150,10 +172,16 @@ public class ImportService {
         CreateReturnRequest request = new CreateReturnRequest(
             candidate.retailer(), candidate.itemName(), candidate.orderReference(),
             null, candidate.returnDeadline(), null, candidate.refundAmount(), candidate.currency());
+        log.info("Forwarded email return creation started: retailerPresent={}, itemPresent={}, orderReferencePresent={}, deadlinePresent={}, statusPresent={}",
+            candidate.retailer() != null && !candidate.retailer().isBlank(),
+            candidate.itemName() != null && !candidate.itemName().isBlank(),
+            candidate.orderReference() != null && !candidate.orderReference().isBlank(),
+            candidate.returnDeadline() != null, candidate.detectedStatus() != null);
         ReturnView saved = returns.create(email, request);
         if (candidate.detectedStatus() != null) {
             saved = returns.applyImportedStatus(email, saved.id(), candidate.detectedStatus());
         }
+        log.info("Forwarded email return saved successfully");
         return saved;
     }
 
@@ -230,8 +258,15 @@ public class ImportService {
     }
 
     private EmailParser.ParsedMessage parseEmail(byte[] raw, HttpStatus invalidInputStatus) {
+        log.info("Email MIME parsing started: bodyBytes={}", raw == null ? 0 : raw.length);
         try {
-            return parser.parseEmail(raw);
+            EmailParser.ParsedMessage parsed = parser.parseEmail(raw);
+            log.info("Email MIME parsing succeeded: returnRelated={}, orderRelated={}, messageIdPresent={}, senderPresent={}, subjectPresent={}",
+                parsed.returnRelated(), parsed.orderRelated(),
+                parsed.messageId() != null && !parsed.messageId().isBlank(),
+                parsed.sender() != null && !parsed.sender().isBlank(),
+                parsed.subject() != null && !parsed.subject().isBlank());
+            return parsed;
         } catch (IllegalArgumentException exception) {
             log.warn("Inbound email rejected: reason=mime_parse_failure, bodyBytes={}, exceptionType={}",
                 raw == null ? 0 : raw.length,
