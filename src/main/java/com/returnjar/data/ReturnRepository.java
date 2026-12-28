@@ -77,6 +77,22 @@ public class ReturnRepository {
             """, itemName, reason, returnDeadline, refundAmount, currency, returnId, userId);
     }
 
+    public Optional<ReturnView> findOnlyItemForOrder(UUID userId, UUID orderId) {
+        List<ReturnView> items = jdbc.query(RETURN_SELECT + """
+                WHERE r.user_id = ? AND r.order_id = ?
+                ORDER BY r.created_at DESC LIMIT 2
+                """, returnMapper(), userId, orderId);
+        return items.size() == 1 ? Optional.of(items.get(0)) : Optional.empty();
+    }
+
+    public int updateImportedStatus(UUID userId, UUID returnId, ReturnStatus status) {
+        return jdbc.update("""
+            UPDATE tracked_returns
+            SET status = ?, version = version + 1, updated_at = now()
+            WHERE id = ? AND user_id = ?
+            """, status.name(), returnId, userId);
+    }
+
     public void updateOrderPurchaseDate(UUID userId, UUID orderId, LocalDate purchasedAt) {
         if (purchasedAt != null) {
             jdbc.update("UPDATE orders SET purchased_at = ? WHERE id = ? AND user_id = ?",

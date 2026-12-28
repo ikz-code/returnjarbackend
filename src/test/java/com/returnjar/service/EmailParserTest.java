@@ -137,4 +137,26 @@ class EmailParserTest {
         org.junit.jupiter.api.Assertions.assertFalse(message.returnRelated());
     }
 
+
+    @Test
+    void detectsReturnInTransitAsRefundPendingProgress() {
+        ImportCandidate candidate = parser.parseText(
+            "Your return has been shipped. Item: Winter jacket", "returns@amazon.com", null);
+        assertEquals(com.returnjar.model.ReturnStatus.REFUND_PENDING, candidate.detectedStatus());
+    }
+
+    @Test
+    void detectsRefundIssuedAsCompletedProgress() {
+        ImportCandidate candidate = parser.parseText(
+            "Your refund has been issued. Item: Winter jacket", "refunds@amazon.com", null);
+        assertEquals(com.returnjar.model.ReturnStatus.COMPLETED, candidate.detectedStatus());
+    }
+
+    @Test
+    void leavesStatusUnchangedWhenEmailDoesNotContainProgressEvidence() {
+        ImportCandidate candidate = parser.parseText(
+            "Your order has shipped. Item: Winter jacket", "orders@amazon.com", null);
+        assertNull(candidate.detectedStatus());
+    }
+
 }

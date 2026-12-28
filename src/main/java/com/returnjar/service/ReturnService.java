@@ -51,7 +51,9 @@ public class ReturnService {
         String currency = request.currency() == null || request.currency().isBlank()
             ? "USD" : request.currency().toUpperCase(Locale.ROOT);
         String reason = blankToNull(request.reason());
-        ReturnView existing = returns.findExistingItem(userId, orderId, itemName).orElse(null);
+        ReturnView existing = itemName == null
+            ? returns.findOnlyItemForOrder(userId, orderId).orElse(null)
+            : returns.findExistingItem(userId, orderId, itemName).orElse(null);
         if (existing != null) {
             returns.updateImportedItem(userId, existing.id(), itemName, reason,
                 request.returnDeadline(), request.refundAmount(), currency);
@@ -61,12 +63,38 @@ public class ReturnService {
             return get(email, existing.id());
         }
 
+        if (itemName == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "Item name is required when the order has no single unambiguous tracked item");
+        }
+
         UUID returnId = UUID.randomUUID();
         returns.createReturn(returnId, userId, orderId, itemName,
             reason, request.returnDeadline(), request.refundAmount(), currency);
         returns.addEvent(userId, returnId, "CREATED",
             request.returnDeadline() == null ? "Return created; check the order for its deadline." : "Return created.");
         return get(email, returnId);
+    }
+
+    @Transactional
+    public ReturnView applyImportedStatus(String email, UUID returnId, ReturnStatus importedStatus) {
+        UUID userId = accountId(email);
+        ReturnView current = get(email, returnId);
+        if (statusRank(importedStatus) > statusRank(current.status())) {
+            if (returns.updateImportedStatus(userId, returnId, importedStatus) == 1) {
+                returns.addEvent(userId, returnId, "STATUS_UPDATED_FROM_EMAIL",
+                    "Return progress updated from a later retailer email.");
+            }
+        }
+        return get(email, returnId);
+    }
+
+    private static int statusRank(ReturnStatus status) {
+        return switch (status) {
+            case TO_RETURN -> 0;
+            case REFUND_PENDING -> 1;
+            case COMPLETED -> 2;
+        };
     }
 
     public List<ReturnView> list(String email, ReturnStatus status, String retailer) {
