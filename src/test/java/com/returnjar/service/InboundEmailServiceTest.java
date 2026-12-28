@@ -1,6 +1,8 @@
 package com.returnjar.service;
 
-import com.returnjar.model.ImportView;
+import com.returnjar.model.ReturnView;
+import com.returnjar.model.ReturnStatus;
+import java.math.BigDecimal;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -23,15 +25,15 @@ class InboundEmailServiceTest {
     private static final String SECRET = "a-test-signing-key-that-is-not-a-production-secret";
 
     @Test
-    void acceptsFreshlySignedMessageAndCreatesReviewImport() throws Exception {
+    void acceptsFreshlySignedMessageAndCreatesReturn() throws Exception {
         ImportService imports = mock(ImportService.class);
-        ImportView expected = new ImportView(UUID.randomUUID(), "FORWARDED", "REVIEW", Instant.now(), List.of());
+        ReturnView expected = new ReturnView(UUID.randomUUID(), "Amazon", "Shoes", "12345", null, ReturnStatus.TO_RETURN, null, null, true, new BigDecimal("36.79"), "USD", false, 0, Instant.now(), Instant.now());
         when(imports.importForwarded("test-alias_123", "message".getBytes(StandardCharsets.UTF_8))).thenReturn(expected);
         InboundEmailService service = new InboundEmailService(SECRET, imports);
         String timestamp = Long.toString(Instant.now().getEpochSecond());
         byte[] body = "message".getBytes(StandardCharsets.UTF_8);
 
-        ImportView actual = service.receive("test-alias_123", timestamp, signature(timestamp, body), body);
+        ReturnView actual = service.receive("test-alias_123", timestamp, signature(timestamp, body), body);
 
         assertEquals(expected, actual);
         verify(imports).importForwarded("test-alias_123", body);
@@ -40,7 +42,7 @@ class InboundEmailServiceTest {
     @Test
     void sharedAddressSignatureIsBoundToTheForwardingCustomer() throws Exception {
         ImportService imports = mock(ImportService.class);
-        ImportView expected = new ImportView(UUID.randomUUID(), "FORWARDED", "REVIEW", Instant.now(), List.of());
+        ReturnView expected = new ReturnView(UUID.randomUUID(), "FORWARDED", "REVIEW", Instant.now(), List.of());
         byte[] body = "message".getBytes(StandardCharsets.UTF_8);
         String sender = "shopper@example.com";
         String timestamp = Long.toString(Instant.now().getEpochSecond());
