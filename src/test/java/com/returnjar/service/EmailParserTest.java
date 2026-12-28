@@ -159,4 +159,40 @@ class EmailParserTest {
         assertNull(candidate.detectedStatus());
     }
 
+
+    @Test
+    void extractsOrderDetailsFromForwardedEmlAttachment() {
+        byte[] raw = """
+            From: shopper@example.com
+            Subject: Fwd: Your order confirmation
+            MIME-Version: 1.0
+            Content-Type: multipart/mixed; boundary="outer"
+
+            --outer
+            Content-Type: text/plain; charset=UTF-8
+
+            Forwarded message attached.
+            --outer
+            Content-Type: application/octet-stream; name="forwarded-order.eml"
+            Content-Disposition: attachment; filename="forwarded-order.eml"
+            Content-Transfer-Encoding: 7bit
+
+            From: orders@amazon.com
+            Subject: Your order confirmation
+            MIME-Version: 1.0
+            Content-Type: text/plain; charset=UTF-8
+
+            Item: Wireless headphones
+            Order number: 12345
+            --outer--
+            """.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+
+        EmailParser.ParsedMessage message = parser.parseEmail(raw);
+
+        org.junit.jupiter.api.Assertions.assertTrue(message.orderRelated());
+        assertEquals("Amazon", message.candidate().retailer());
+        assertEquals("Wireless headphones", message.candidate().itemName());
+        assertEquals("12345", message.candidate().orderReference());
+    }
+
 }
