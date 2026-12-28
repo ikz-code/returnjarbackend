@@ -44,7 +44,7 @@ public class InboundEmailService {
         return receiveShared(sender, timestamp, signature, raw, null);
     }
 
-    public ImportView receiveShared(
+    public ReturnView receiveShared(
         String sender, String timestamp, String signature, byte[] raw, String workerKeyFingerprint
     ) {
         String normalizedSender = sender == null ? "" : sender.trim().toLowerCase(Locale.ROOT);
