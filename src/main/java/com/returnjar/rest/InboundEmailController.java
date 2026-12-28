@@ -64,7 +64,7 @@ public class InboundEmailController {
         @RequestBody(required = false) byte[] raw,
         HttpServletRequest request
     ) {
-        String diagnosticId = UUID.randomUUID().toString();
+        String diagnosticId = MDC.get("inboundDiagnosticId");
         log.info("Inbound email request received: diagnosticId={}, mode=alias, contentType={}, bodyBytes={}, timestampHeaderPresent={}, signatureHeaderPresent={}",
             diagnosticId, request.getContentType(), raw == null ? 0 : raw.length,
             timestamp != null && !timestamp.isBlank(), signature != null && !signature.isBlank());
