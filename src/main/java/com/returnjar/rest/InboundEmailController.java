@@ -5,6 +5,7 @@ import com.returnjar.service.InboundEmailService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -14,7 +15,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/inbound/email")
@@ -35,7 +35,7 @@ public class InboundEmailController {
         @RequestBody(required = false) byte[] raw,
         HttpServletRequest request
     ) {
-        String diagnosticId = UUID.randomUUID().toString();
+        String diagnosticId = MDC.get("inboundDiagnosticId");
         log.info("Inbound email request received: diagnosticId={}, mode=shared, contentType={}, bodyBytes={}, senderHeaderPresent={}, timestampHeaderPresent={}, signatureHeaderPresent={}, workerFingerprintPresent={}",
             diagnosticId, request.getContentType(), raw == null ? 0 : raw.length,
             sender != null && !sender.isBlank(), timestamp != null && !timestamp.isBlank(),
