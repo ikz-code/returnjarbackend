@@ -69,6 +69,27 @@ public class ReturnService {
         return get(email, returnId);
     }
 
+    @Transactional
+    public ReturnView applyImportedStatus(String email, UUID returnId, ReturnStatus importedStatus) {
+        UUID userId = accountId(email);
+        ReturnView current = get(email, returnId);
+        if (statusRank(importedStatus) > statusRank(current.status())) {
+            if (returns.updateImportedStatus(userId, returnId, importedStatus) == 1) {
+                returns.addEvent(userId, returnId, "STATUS_UPDATED_FROM_EMAIL",
+                    "Return progress updated from a later retailer email.");
+            }
+        }
+        return get(email, returnId);
+    }
+
+    private static int statusRank(ReturnStatus status) {
+        return switch (status) {
+            case TO_RETURN -> 0;
+            case REFUND_PENDING -> 1;
+            case COMPLETED -> 2;
+        };
+    }
+
     public List<ReturnView> list(String email, ReturnStatus status, String retailer) {
         return returns.findAll(normalizeEmail(email), status, retailer);
     }
