@@ -15,5 +15,6 @@ public record ImportDraftView(
     double confidence,
     String reviewState,
     long version,
-    UUID returnId
+    UUID returnId,
+    ReturnStatus detectedStatus
 ) {}
