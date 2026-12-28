@@ -1,6 +1,7 @@
 package com.returnjar.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -51,6 +52,9 @@ public class SecurityConfig {
                 .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler())
                 .ignoringRequestMatchers("/api/inbound/**"))
             .authorizeHttpRequests(auth -> auth
+                // Spring's internal error dispatch must be allowed to render the original
+                // API error status; the original REQUEST still follows its normal auth rules.
+                .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                 .requestMatchers(
                     "/api/auth/csrf", "/api/auth/register", "/api/auth/password-reset",
                     "/api/auth/password-reset/confirm", "/api/inbound/**",

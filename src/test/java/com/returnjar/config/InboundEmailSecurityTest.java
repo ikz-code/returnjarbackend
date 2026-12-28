@@ -3,10 +3,13 @@ package com.returnjar.config;
 import com.returnjar.model.ImportView;
 import com.returnjar.rest.InboundEmailController;
 import com.returnjar.service.InboundEmailService;
+import jakarta.servlet.DispatcherType;
+import jakarta.servlet.RequestDispatcher;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -20,6 +23,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -58,5 +62,18 @@ class InboundEmailSecurityTest {
 
         verify(inbound).receiveShared(
             eq(sender), eq(timestamp), eq(signature), any(byte[].class), eq(workerFingerprint));
+    }
+
+    @Test
+    void internalErrorDispatchPreservesOriginalBadRequestStatus() throws Exception {
+        mockMvc.perform(get("/error")
+                .with(request -> {
+                    request.setDispatcherType(DispatcherType.ERROR);
+                    return request;
+                })
+                .requestAttr(RequestDispatcher.ERROR_STATUS_CODE, HttpStatus.BAD_REQUEST.value())
+                .requestAttr(RequestDispatcher.ERROR_REQUEST_URI, "/api/inbound/email/shared")
+                .requestAttr(RequestDispatcher.ERROR_MESSAGE, "Missing required inbound header"))
+            .andExpect(status().isBadRequest());
     }
 }
