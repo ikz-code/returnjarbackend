@@ -1,6 +1,6 @@
 package com.returnjar.rest;
 
-import com.returnjar.model.ImportView;
+import com.returnjar.model.ReturnView;
 import com.returnjar.service.InboundEmailService;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -20,7 +20,7 @@ public class InboundEmailController {
     }
 
     @PostMapping(path = "/shared", consumes = {MediaType.APPLICATION_OCTET_STREAM_VALUE, "message/rfc822"})
-    public ImportView receiveShared(
+    public ReturnView receiveShared(
         @RequestHeader("X-Returnjar-Sender") String sender,
         @RequestHeader("X-Returnjar-Timestamp") String timestamp,
         @RequestHeader("X-Returnjar-Signature") String signature,
@@ -31,7 +31,7 @@ public class InboundEmailController {
     }
 
     @PostMapping(path = "/{alias}", consumes = {MediaType.APPLICATION_OCTET_STREAM_VALUE, "message/rfc822"})
-    public ImportView receive(
+    public ReturnView receive(
         @PathVariable String alias,
         @RequestHeader("X-Returnjar-Timestamp") String timestamp,
         @RequestHeader("X-Returnjar-Signature") String signature,
