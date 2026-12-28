@@ -63,6 +63,42 @@ class ImportServiceTest {
     }
 
 
+
+    @Test
+    void keepsOrderRelatedForwardedEmailAsReviewDraftWhenFieldsAreNotExtracted() {
+        AccountRepository accounts = mock(AccountRepository.class);
+        ImportRepository imports = mock(ImportRepository.class);
+        java.util.UUID userId = java.util.UUID.randomUUID();
+        java.util.UUID importId = java.util.UUID.randomUUID();
+        when(accounts.findProfileByEmail("shopper@example.com")).thenReturn(
+            java.util.Optional.of(new AccountRepository.AccountProfile(userId, "shopper@example.com", null)));
+        when(accounts.findIdByEmail("shopper@example.com")).thenReturn(java.util.Optional.of(userId));
+        when(imports.createOrGet(userId, "FORWARDED", "<order-123@example.com>"))
+            .thenReturn(new ImportRepository.CreatedImport(importId, true));
+        when(imports.findByOwner("shopper@example.com", importId)).thenReturn(java.util.Optional.of(
+            new com.returnjar.model.ImportView(importId, "FORWARDED", "REVIEW",
+                java.time.Instant.now(), List.of())));
+
+        byte[] raw = """
+            From: orders@amazon.com
+            Subject: Your order has shipped
+            Content-Type: text/plain; charset=UTF-8
+
+            Your order is on its way. Track your shipment.
+            Message-ID: <order-123@example.com>
+            """.getBytes(StandardCharsets.UTF_8);
+        ImportService service = new ImportService(
+            accounts, imports, new EmailParser(), mock(OcrService.class),
+            mock(GmailClient.class), mock(ReturnService.class));
+
+        service.importForwardedFromSender("shopper@example.com", raw);
+
+        org.mockito.Mockito.verify(imports).addDraft(
+            org.mockito.ArgumentMatchers.eq(importId),
+            org.mockito.ArgumentMatchers.eq(userId),
+            org.mockito.ArgumentMatchers.argThat(candidate -> candidate.confidence() == 0.0));
+    }
+
     @Test
     void sharedForwardingSenderMustMatchAnExistingReturnJarAccount() {
         AccountRepository accounts = mock(AccountRepository.class);
