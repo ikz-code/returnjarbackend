@@ -197,4 +197,47 @@ class EmailParserTest {
         assertEquals("12345", message.candidate().orderReference());
     }
 
+
+    @Test
+    void extractsRealisticAmazonReturnDetailsFromForwardedEmlWithoutGuessingDeadlineYear() {
+        byte[] raw = """
+            From: shopper@example.com
+            Subject: Fwd: Your Amazon.com return confirmation
+            MIME-Version: 1.0
+            Content-Type: multipart/mixed; boundary="outer"
+
+            --outer
+            Content-Type: text/plain; charset=UTF-8
+
+            Forwarded message attached.
+            --outer
+            Content-Type: application/octet-stream; name="amazon-return.eml"
+            Content-Disposition: attachment; filename="amazon-return.eml"
+            Content-Transfer-Encoding: 7bit
+
+            From: returns@amazon.com
+            Subject: Your Amazon.com return confirmation
+            MIME-Version: 1.0
+            Content-Type: text/plain; charset=UTF-8
+
+            Your return is authorized.
+            Item: Brilliant Oral Care Baby Toothbrush
+            Order number: 112-0000000-0000000
+            Return by: February 1
+            Drop off at: UPS Store
+            Return reason: Incorrect Size
+            Refund expected within 24 hours after drop-off.
+            --outer--
+            """.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+
+        EmailParser.ParsedMessage message = parser.parseEmail(raw);
+
+        org.junit.jupiter.api.Assertions.assertTrue(message.returnRelated());
+        assertEquals("Amazon", message.candidate().retailer());
+        assertEquals("Brilliant Oral Care Baby Toothbrush", message.candidate().itemName());
+        assertEquals("112-0000000-0000000", message.candidate().orderReference());
+        // The source omits a year; keep the deadline for shopper review rather than guessing one.
+        assertNull(message.candidate().returnDeadline());
+    }
+
 }
