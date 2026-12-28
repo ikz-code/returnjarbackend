@@ -182,7 +182,7 @@ public class EmailParser {
                     }
                 }
             }
-            return plainText.isEmpty() ? htmlText.toString() : plainText.toString();
+            return plainText.toString().isBlank() ? htmlText.toString() : plainText.toString();
         }
         return "";
     }
