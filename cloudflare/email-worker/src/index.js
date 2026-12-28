@@ -71,6 +71,7 @@ export default {
           "X-Returnjar-Sender": sender,
           "X-Returnjar-Timestamp": timestamp,
           "X-Returnjar-Signature": signature,
+          "X-Returnjar-Key-Fingerprint": keyFingerprint,
         },
         body: raw,
         redirect: "error",

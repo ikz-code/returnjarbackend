@@ -24,9 +24,10 @@ public class InboundEmailController {
         @RequestHeader("X-Returnjar-Sender") String sender,
         @RequestHeader("X-Returnjar-Timestamp") String timestamp,
         @RequestHeader("X-Returnjar-Signature") String signature,
+        @RequestHeader(value = "X-Returnjar-Key-Fingerprint", required = false) String workerKeyFingerprint,
         @RequestBody byte[] raw
     ) {
-        return inbound.receiveShared(sender, timestamp, signature, raw);
+        return inbound.receiveShared(sender, timestamp, signature, raw, workerKeyFingerprint);
     }
 
     @PostMapping(path = "/{alias}", consumes = {MediaType.APPLICATION_OCTET_STREAM_VALUE, "message/rfc822"})
