@@ -32,7 +32,7 @@ public class InboundEmailService {
         this.imports = imports;
     }
 
-    public ReturnView receive(String alias, String timestamp, String signature, byte[] raw) {
+    public ImportView receive(String alias, String timestamp, String signature, byte[] raw) {
         if (alias == null || !alias.matches("[A-Za-z0-9_-]{8,64}")) {
             log.warn("Inbound email rejected: reason=invalid_alias_format, aliasPresent={}", alias != null);
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid inbound email request");
@@ -41,11 +41,11 @@ public class InboundEmailService {
         return imports.importForwarded(alias, raw);
     }
 
-    public ReturnView receiveShared(String sender, String timestamp, String signature, byte[] raw) {
+    public ImportView receiveShared(String sender, String timestamp, String signature, byte[] raw) {
         return receiveShared(sender, timestamp, signature, raw, null);
     }
 
-    public ReturnView receiveShared(
+    public ImportView receiveShared(
         String sender, String timestamp, String signature, byte[] raw, String workerKeyFingerprint
     ) {
         String normalizedSender = sender == null ? "" : sender.trim().toLowerCase(Locale.ROOT);
