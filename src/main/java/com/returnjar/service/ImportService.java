@@ -124,12 +124,12 @@ public class ImportService {
     @Transactional
     public ImportView importForwardedFromSender(String senderEmail, byte[] raw) {
         EmailParser.ParsedMessage message = parseEmail(raw, HttpStatus.BAD_REQUEST);
-        if (!(message.returnRelated() || message.orderRelated())
-            || (message.candidate().itemName() == null
-                && message.candidate().orderReference() == null
-                && message.candidate().returnDeadline() == null)) {
+        // Keep order/return relevance as the safety gate, but do not discard a genuine
+        // forwarded order email just because its retailer template hides fields in HTML
+        // or nested MIME content. Low-confidence drafts remain review-only.
+        if (!(message.returnRelated() || message.orderRelated())) {
             throw new ResponseStatusException(
-                HttpStatus.UNPROCESSABLE_ENTITY, "Forwarded email does not contain recognizable return details");
+                HttpStatus.UNPROCESSABLE_ENTITY, "Forwarded email is not order- or return-related");
         }
         AccountRepository.AccountProfile account = accounts.findProfileByEmail(senderEmail.trim().toLowerCase(java.util.Locale.ROOT))
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Forwarding sender is not a ReturnJar account"));
