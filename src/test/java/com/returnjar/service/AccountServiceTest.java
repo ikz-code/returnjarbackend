@@ -39,7 +39,7 @@ class AccountServiceTest {
     }
 
     @Test
-    void registrationReturnsTheSameSharedForwardingAddressForEveryAccount() {
+    void registrationCreatesOneLowercaseForwardingAddressForTheAccount() {
         when(passwordEncoder.encode("StrongPass123!")).thenReturn("hashed");
 
         AccountService service = new AccountService(accounts, passwordEncoder, "returnjar.com");
@@ -47,8 +47,9 @@ class AccountServiceTest {
         var account = service.register("shopper@example.com", "StrongPass123!");
 
         assertEquals("shopper@example.com", account.email());
-        assertEquals("forwardorders@returnjar.com", account.inboxAddress());
-        verify(accounts, never()).createInbox(any(), any());
+        org.junit.jupiter.api.Assertions.assertTrue(
+            account.inboxAddress().matches("[0-9a-f]{36}@returnjar\\.com"));
+        verify(accounts).createInbox(any(), eq(account.inboxAddress()));
     }
 
     @Test
@@ -79,24 +80,26 @@ class AccountServiceTest {
         var first = service.getAccount("SHOPPER@example.com");
         var second = service.getAccount("shopper@example.com");
 
-        assertEquals("forwardorders@returnjar.com", first.inboxAddress());
-        assertEquals("forwardorders@returnjar.com", second.inboxAddress());
+        assertEquals(stableAddress, first.inboxAddress());
+        assertEquals(stableAddress, second.inboxAddress());
         verify(accounts, never()).createInbox(any(), any());
         verify(accounts, never()).createInboxIfMissing(any(), any());
     }
 
     @Test
-    void returnsSharedAddressForExistingAccountWithoutCreatingPerUserInbox() {
+    void provisionsForwardingAddressForExistingAccountWhenDomainIsConfigured() {
         var userId = java.util.UUID.randomUUID();
         var existing = new AccountRepository.AccountProfile(userId, "shopper@example.com", null);
+        var provisioned = new AccountRepository.AccountProfile(
+            userId, "shopper@example.com", "random_alias_1234567890@returnjar.com");
         when(accounts.findProfileByEmail("shopper@example.com"))
-            .thenReturn(java.util.Optional.of(existing));
+            .thenReturn(java.util.Optional.of(existing), java.util.Optional.of(provisioned));
 
         AccountService service = new AccountService(accounts, passwordEncoder, "returnjar.com");
 
         var account = service.getAccount("SHOPPER@example.com");
 
-        assertEquals("forwardorders@returnjar.com", account.inboxAddress());
-        verify(accounts, never()).createInboxIfMissing(any(), any());
+        assertEquals("random_alias_1234567890@returnjar.com", account.inboxAddress());
+        verify(accounts).createInboxIfMissing(eq(userId), any());
     }
 }
