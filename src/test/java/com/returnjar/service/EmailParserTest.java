@@ -240,4 +240,50 @@ class EmailParserTest {
         assertNull(message.candidate().returnDeadline());
     }
 
+
+    @Test
+    void extractsReturnDetailsAcrossOneHundredRetailerDomainAndWordingCombinations() {
+        String[][] retailers = {
+            {"Amazon", "returns.amazon.com"},
+            {"Walmart", "email.walmart.com"},
+            {"Target", "orders.target.com"},
+            {"Best Buy", "bestbuy.com"},
+            {"Costco", "customerservice.costco.com"},
+            {"Nike", "notifications.nike.com"},
+            {"Sephora", "mail.sephora.com"},
+            {"Chewy", "orders.chewy.com"},
+            {"Wayfair", "e.wayfair.com"},
+            {"Home Depot", "order.homedepot.com"}
+        };
+        String[] itemLabels = {"Item", "Item name", "Product", "Item"};
+        String[] orderLabels = {"Order number", "Order No.", "Order #", "Order number"};
+        String[] deadlineLabels = {"Return by", "Return deadline", "Must be returned by", "Drop off by"};
+        int cases = 0;
+
+        for (String[] retailer : retailers) {
+            for (int wording = 0; wording < 10; wording++) {
+                String sender = "returns+" + wording + "@" + (wording % 2 == 0 ? "mail." : "") + retailer[1];
+                String item = "Test product " + retailer[0].replace(" ", "") + " " + wording;
+                String order = "RJ" + retailer[0].replaceAll("[^A-Za-z]", "").toUpperCase()
+                    + String.format("%02d", wording);
+                String text = itemLabels[wording % itemLabels.length] + ": " + item + "\\n"
+                    + orderLabels[wording % orderLabels.length] + ": " + order + "\\n"
+                    + deadlineLabels[wording % deadlineLabels.length] + ": 2027-01-"
+                    + String.format("%02d", wording + 1) + "\\n"
+                    + "Your return has been authorized.";
+
+                ImportCandidate candidate = parser.parseText(text, sender, "Return authorization");
+
+                assertEquals(retailer[0], candidate.retailer(),
+                    "retailer mismatch for sender " + sender + " (case " + cases + ")");
+                assertEquals(item, candidate.itemName(), "item mismatch for " + sender + " (case " + cases + ")");
+                assertEquals(order, candidate.orderReference(), "order mismatch for " + sender + " (case " + cases + ")");
+                assertEquals(LocalDate.of(2027, 1, wording + 1), candidate.returnDeadline(),
+                    "deadline mismatch for " + sender + " (case " + cases + ")");
+                cases++;
+            }
+        }
+        assertEquals(100, cases, "the domain and wording matrix must execute exactly 100 cases");
+    }
+
 }
