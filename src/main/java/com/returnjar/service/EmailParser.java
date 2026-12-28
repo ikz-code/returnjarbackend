@@ -106,6 +106,10 @@ public class EmailParser {
             MimeMessage message = new MimeMessage(Session.getInstance(new Properties()), new ByteArrayInputStream(raw));
             String sender = message.getFrom() == null || message.getFrom().length == 0
                 ? null : message.getFrom()[0].toString();
+            String originalSender = findOriginalRetailerSender(message);
+            if (originalSender != null) {
+                sender = originalSender;
+            }
             String subject = message.getSubject();
             String body = extractText(message);
             String content = ((subject == null ? "" : subject) + "\n" + body);
@@ -302,15 +306,83 @@ public class EmailParser {
             return null;
         }
         String domain = address.group(1).toLowerCase(Locale.ROOT);
-        String[] parts = domain.split("\\.");
-        if (parts.length < 2) {
+        String normalizedDomain = domain.replaceAll("[^a-z0-9]", "");
+        for (String retailer : KNOWN_RETAILERS) {
+            String normalizedRetailer = retailer.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
+            if (normalizedDomain.contains(normalizedRetailer)) {
+                return retailer;
+            }
+        }
+        return null;
+    }
+
+    private static String findOriginalRetailerSender(Part part) throws MessagingException, IOException {
+        if (part.isMimeType("message/rfc822")) {
+            Object content = part.getContent();
+            if (content instanceof Part nested) {
+                String sender = senderIfKnownRetailer(nested);
+                if (sender != null) {
+                    return sender;
+                }
+                return findOriginalRetailerSender(nested);
+            }
+            if (content instanceof Message[] messages) {
+                for (Message nested : messages) {
+                    String sender = senderIfKnownRetailer(nested);
+                    if (sender != null) {
+                        return sender;
+                    }
+                    String deeper = findOriginalRetailerSender(nested);
+                    if (deeper != null) {
+                        return deeper;
+                    }
+                }
+            }
+        }
+        if (part.isMimeType("multipart/*")) {
+            Object content = part.getContent();
+            if (content instanceof Multipart multipart) {
+                for (int i = 0; i < multipart.getCount(); i++) {
+                    Part child = multipart.getBodyPart(i);
+                    if (isForwardedEmlAttachment(child) || child.isMimeType("message/rfc822")
+                        || child.isMimeType("multipart/*")) {
+                        if (isForwardedEmlAttachment(child)) {
+                            try (java.io.InputStream input = child.getInputStream()) {
+                                MimeMessage nested = new MimeMessage(Session.getInstance(new Properties()), input);
+                                String sender = senderIfKnownRetailer(nested);
+                                if (sender != null) {
+                                    return sender;
+                                }
+                                String deeper = findOriginalRetailerSender(nested);
+                                if (deeper != null) {
+                                    return deeper;
+                                }
+                            } catch (MessagingException | IOException ignored) {
+                                // Ignore malformed optional attachments; text extraction handles them separately.
+                            }
+                        } else {
+                            String sender = findOriginalRetailerSender(child);
+                            if (sender != null) {
+                                return sender;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    private static String senderIfKnownRetailer(Part message) throws MessagingException {
+        if (!(message instanceof Message mailMessage)) {
             return null;
         }
-        String label = parts[parts.length - 2];
-        if (label.equals("gmail") || label.equals("yahoo") || label.equals("outlook") || label.equals("hotmail")) {
+        java.util.Address[] from = mailMessage.getFrom();
+        if (from == null || from.length == 0) {
             return null;
         }
-        return Character.toUpperCase(label.charAt(0)) + label.substring(1);
+        String sender = from[0].toString();
+        return retailerFromSender(sender) == null ? null : sender;
     }
 
     public record ParsedMessage(
