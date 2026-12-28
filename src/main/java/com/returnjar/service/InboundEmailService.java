@@ -1,6 +1,6 @@
 package com.returnjar.service;
 
-import com.returnjar.model.ImportView;
+import com.returnjar.model.ReturnView;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -32,7 +32,7 @@ public class InboundEmailService {
         this.imports = imports;
     }
 
-    public ImportView receive(String alias, String timestamp, String signature, byte[] raw) {
+    public ReturnView receive(String alias, String timestamp, String signature, byte[] raw) {
         if (alias == null || !alias.matches("[A-Za-z0-9_-]{8,64}")) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid inbound email request");
         }
@@ -40,7 +40,7 @@ public class InboundEmailService {
         return imports.importForwarded(alias, raw);
     }
 
-    public ImportView receiveShared(String sender, String timestamp, String signature, byte[] raw) {
+    public ReturnView receiveShared(String sender, String timestamp, String signature, byte[] raw) {
         return receiveShared(sender, timestamp, signature, raw, null);
     }
 
