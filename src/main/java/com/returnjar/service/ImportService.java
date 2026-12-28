@@ -9,6 +9,8 @@ import com.returnjar.model.GmailMessageView;
 import com.returnjar.model.ImportCandidate;
 import com.returnjar.model.ImportView;
 import com.returnjar.model.ReturnView;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,6 +24,7 @@ import java.util.UUID;
 
 @Service
 public class ImportService {
+    private static final Logger log = LoggerFactory.getLogger(ImportService.class);
     private final AccountRepository accounts;
     private final ImportRepository imports;
     private final EmailParser parser;
@@ -110,6 +113,7 @@ public class ImportService {
     public ReturnView importForwarded(String alias, byte[] raw) {
         EmailParser.ParsedMessage message = parseEmail(raw, HttpStatus.BAD_REQUEST);
         if (!(message.returnRelated() || message.orderRelated())) {
+            log.warn("Inbound email rejected: reason=unrelated_message");
             throw new ResponseStatusException(
                 HttpStatus.UNPROCESSABLE_ENTITY, "Forwarded email is not order- or return-related");
         }
@@ -122,6 +126,7 @@ public class ImportService {
     public ReturnView importForwardedFromSender(String senderEmail, byte[] raw) {
         EmailParser.ParsedMessage message = parseEmail(raw, HttpStatus.BAD_REQUEST);
         if (!(message.returnRelated() || message.orderRelated())) {
+            log.warn("Inbound email rejected: reason=unrelated_message");
             throw new ResponseStatusException(
                 HttpStatus.UNPROCESSABLE_ENTITY, "Forwarded email is not order- or return-related");
         }
@@ -134,6 +139,10 @@ public class ImportService {
         if (candidate.retailer() == null || candidate.retailer().isBlank()
             || ((candidate.itemName() == null || candidate.itemName().isBlank())
                 && (candidate.orderReference() == null || candidate.orderReference().isBlank()))) {
+            log.warn("Inbound email rejected: reason=insufficient_order_details, retailerPresent={}, itemPresent={}, orderReferencePresent={}",
+                candidate.retailer() != null && !candidate.retailer().isBlank(),
+                candidate.itemName() != null && !candidate.itemName().isBlank(),
+                candidate.orderReference() != null && !candidate.orderReference().isBlank());
             throw new ResponseStatusException(
                 HttpStatus.UNPROCESSABLE_ENTITY,
                 "ReturnJar could not identify the retailer and order item. Add the order manually if needed.");
@@ -224,6 +233,9 @@ public class ImportService {
         try {
             return parser.parseEmail(raw);
         } catch (IllegalArgumentException exception) {
+            log.warn("Inbound email rejected: reason=mime_parse_failure, exceptionType={}",
+                exception.getCause() == null ? exception.getClass().getSimpleName()
+                    : exception.getCause().getClass().getSimpleName());
             throw new ResponseStatusException(invalidInputStatus, "The email could not be parsed");
         }
     }

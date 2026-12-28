@@ -118,6 +118,7 @@ class EmailParserTest {
         EmailParser.ParsedMessage message = parser.parseEmail(raw);
 
         org.junit.jupiter.api.Assertions.assertTrue(message.orderRelated());
+        assertEquals("Amazon", message.candidate().retailer());
         assertEquals("Wireless headphones", message.candidate().itemName());
         assertEquals("12345", message.candidate().orderReference());
     }
@@ -157,6 +158,132 @@ class EmailParserTest {
         ImportCandidate candidate = parser.parseText(
             "Your order has shipped. Item: Winter jacket", "orders@amazon.com", null);
         assertNull(candidate.detectedStatus());
+    }
+
+
+    @Test
+    void extractsOrderDetailsFromForwardedEmlAttachment() {
+        byte[] raw = """
+            From: shopper@example.com
+            Subject: Fwd: Your order confirmation
+            MIME-Version: 1.0
+            Content-Type: multipart/mixed; boundary="outer"
+
+            --outer
+            Content-Type: text/plain; charset=UTF-8
+
+            Forwarded message attached.
+            --outer
+            Content-Type: application/octet-stream; name="forwarded-order.eml"
+            Content-Disposition: attachment; filename="forwarded-order.eml"
+            Content-Transfer-Encoding: 7bit
+
+            From: orders@amazon.com
+            Subject: Your order confirmation
+            MIME-Version: 1.0
+            Content-Type: text/plain; charset=UTF-8
+
+            Retailer: Amazon
+            Item: Wireless headphones
+            Order number: 12345
+            --outer--
+            """.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+
+        EmailParser.ParsedMessage message = parser.parseEmail(raw);
+
+        org.junit.jupiter.api.Assertions.assertTrue(message.orderRelated());
+        assertEquals("Amazon", message.candidate().retailer());
+        assertEquals("Wireless headphones", message.candidate().itemName());
+        assertEquals("12345", message.candidate().orderReference());
+    }
+
+
+    @Test
+    void extractsRealisticAmazonReturnDetailsFromForwardedEmlWithoutGuessingDeadlineYear() {
+        byte[] raw = """
+            From: shopper@example.com
+            Subject: Fwd: Your Amazon.com return confirmation
+            MIME-Version: 1.0
+            Content-Type: multipart/mixed; boundary="outer"
+
+            --outer
+            Content-Type: text/plain; charset=UTF-8
+
+            Forwarded message attached.
+            --outer
+            Content-Type: application/octet-stream; name="amazon-return.eml"
+            Content-Disposition: attachment; filename="amazon-return.eml"
+            Content-Transfer-Encoding: 7bit
+
+            From: returns@amazon.com
+            Subject: Your Amazon.com return confirmation
+            MIME-Version: 1.0
+            Content-Type: text/plain; charset=UTF-8
+
+            Your return is authorized.
+            Item: Brilliant Oral Care Baby Toothbrush
+            Order number: 112-0000000-0000000
+            Return by: February 1
+            Drop off at: UPS Store
+            Return reason: Incorrect Size
+            Refund expected within 24 hours after drop-off.
+            --outer--
+            """.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+
+        EmailParser.ParsedMessage message = parser.parseEmail(raw);
+
+        org.junit.jupiter.api.Assertions.assertTrue(message.returnRelated());
+        assertEquals("Amazon", message.candidate().retailer());
+        assertEquals("Brilliant Oral Care Baby Toothbrush", message.candidate().itemName());
+        assertEquals("112-0000000-0000000", message.candidate().orderReference());
+        // The source omits a year; keep the deadline for shopper review rather than guessing one.
+        assertNull(message.candidate().returnDeadline());
+    }
+
+
+    @Test
+    void extractsReturnDetailsAcrossOneHundredRetailerDomainAndWordingCombinations() {
+        String[][] retailers = {
+            {"Amazon", "returns.amazon.com"},
+            {"Walmart", "email.walmart.com"},
+            {"Target", "orders.target.com"},
+            {"Best Buy", "bestbuy.com"},
+            {"Costco", "customerservice.costco.com"},
+            {"Nike", "notifications.nike.com"},
+            {"Sephora", "mail.sephora.com"},
+            {"Chewy", "orders.chewy.com"},
+            {"Wayfair", "e.wayfair.com"},
+            {"Home Depot", "order.homedepot.com"}
+        };
+        String[] itemLabels = {"Item", "Item name", "Product", "Item"};
+        String[] orderLabels = {"Order number", "Order No.", "Order #", "Order number"};
+        String[] deadlineLabels = {"Return by", "Return deadline", "Must be returned by", "Drop off by"};
+        int cases = 0;
+
+        for (String[] retailer : retailers) {
+            for (int wording = 0; wording < 10; wording++) {
+                String sender = "returns+" + wording + "@" + (wording % 2 == 0 ? "mail." : "") + retailer[1];
+                String item = "Test product " + retailer[0].replace(" ", "") + " " + wording;
+                String order = "RJ" + retailer[0].replaceAll("[^A-Za-z]", "").toUpperCase()
+                    + String.format("%02d", wording);
+                String text = itemLabels[wording % itemLabels.length] + ": " + item + "\n"
+                    + orderLabels[wording % orderLabels.length] + ": " + order + "\n"
+                    + deadlineLabels[wording % deadlineLabels.length] + ": 2027-01-"
+                    + String.format("%02d", wording + 1) + "\n"
+                    + "Your return has been authorized.";
+
+                ImportCandidate candidate = parser.parseText(text, sender, "Return authorization");
+
+                assertEquals(retailer[0], candidate.retailer(),
+                    "retailer mismatch for sender " + sender + " (case " + cases + ")");
+                assertEquals(item, candidate.itemName(), "item mismatch for " + sender + " (case " + cases + ")");
+                assertEquals(order, candidate.orderReference(), "order mismatch for " + sender + " (case " + cases + ")");
+                assertEquals(LocalDate.of(2027, 1, wording + 1), candidate.returnDeadline(),
+                    "deadline mismatch for " + sender + " (case " + cases + ")");
+                cases++;
+            }
+        }
+        assertEquals(100, cases, "the domain and wording matrix must execute exactly 100 cases");
     }
 
 }
