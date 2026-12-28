@@ -1,6 +1,7 @@
 package com.returnjar.service;
 
 import com.returnjar.model.ImportCandidate;
+import com.returnjar.model.ReturnStatus;
 import jakarta.mail.Message;
 import jakarta.mail.MessagingException;
 import jakarta.mail.Multipart;
@@ -137,7 +138,7 @@ public class EmailParser {
         fieldsFound += item == null ? 0 : 1;
         fieldsFound += orderReference == null ? 0 : 1;
         fieldsFound += deadline == null ? 0 : 1;
-        return new ImportCandidate(retailer, item, orderReference, deadline, amount, "USD", fieldsFound / 4.0);
+        return new ImportCandidate(retailer, item, orderReference, deadline, amount, "USD", fieldsFound / 4.0, detectStatus(content));
     }
 
     private String extractText(Part part) throws MessagingException, IOException {
@@ -225,6 +226,19 @@ public class EmailParser {
             }
         }, true);
         return text.toString().replaceAll("[ \\t]+", " ").replaceAll(" *\\n *", "\n").trim();
+    }
+
+    private static ReturnStatus detectStatus(String content) {
+        String normalized = content.toLowerCase(Locale.ROOT);
+        if (Pattern.compile("\\b(refund (?:has been )?(?:issued|sent|completed)|refund processed|money (?:has been )?refunded)\\b")
+            .matcher(normalized).find()) {
+            return ReturnStatus.COMPLETED;
+        }
+        if (Pattern.compile("\\b(return (?:has been )?shipped|return in transit|return received|refund (?:is )?processing|refund initiated|refund pending)\\b")
+            .matcher(normalized).find()) {
+            return ReturnStatus.REFUND_PENDING;
+        }
+        return null;
     }
 
     private static String match(Pattern pattern, String text) {
