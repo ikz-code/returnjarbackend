@@ -42,7 +42,7 @@ class InboundEmailServiceTest {
     @Test
     void sharedAddressSignatureIsBoundToTheForwardingCustomer() throws Exception {
         ImportService imports = mock(ImportService.class);
-        ReturnView expected = new ReturnView(UUID.randomUUID(), "FORWARDED", "REVIEW", Instant.now(), List.of());
+        ReturnView expected = new ReturnView(UUID.randomUUID(), "Amazon", "Shoes", "12345", null, ReturnStatus.TO_RETURN, null, null, true, new BigDecimal("36.79"), "USD", false, 0, Instant.now(), Instant.now());
         byte[] body = "message".getBytes(StandardCharsets.UTF_8);
         String sender = "shopper@example.com";
         String timestamp = Long.toString(Instant.now().getEpochSecond());
