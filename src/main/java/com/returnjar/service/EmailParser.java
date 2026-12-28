@@ -20,6 +20,7 @@ import java.util.Locale;
 import java.util.Properties;
 import java.io.StringReader;
 import javax.swing.text.html.HTMLEditorKit;
+import javax.swing.text.html.HTML;
 import javax.swing.text.html.parser.ParserDelegator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -81,7 +82,7 @@ public class EmailParser {
     );
     private static final Pattern ITEM = Pattern.compile("(?im)^\\s*(?:item|item name|product)\\s*:\\s*(.{1,240})\\s*$");
     private static final Pattern ORDER = Pattern.compile(
-        "(?i)\\b(?:order(?:\\s+(?:number|no\\.?))?|order\\s*#)\\s*[:#-]?\\s*([A-Z0-9][A-Z0-9-]{4,39})\\b");
+        "(?i)\\b(?:order\\s+(?:number|no\\.?)|order\\s*#)\\s*[:#-]?\\s*([A-Z0-9][A-Z0-9-]{4,39})\\b");
     private static final Pattern DEADLINE = Pattern.compile(
         "(?i)\\b(?:return deadline|return by|must be returned by|drop off by)\\s*[:\\-]?\\s*" +
             "([A-Z]{3,9}\\s+\\d{1,2},?\\s+\\d{4}|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}/\\d{1,2}/\\d{2,4})");
@@ -194,8 +195,36 @@ public class EmailParser {
             public void handleText(char[] data, int position) {
                 text.append(data).append(' ');
             }
+
+            @Override
+            public void handleStartTag(HTML.Tag tag, javax.swing.text.MutableAttributeSet attributes, int position) {
+                if (isBlockTag(tag)) {
+                    text.append('\n');
+                }
+            }
+
+            @Override
+            public void handleSimpleTag(HTML.Tag tag, javax.swing.text.MutableAttributeSet attributes, int position) {
+                if (tag == HTML.Tag.BR || tag == HTML.Tag.HR) {
+                    text.append('\n');
+                }
+            }
+
+            @Override
+            public void handleEndTag(HTML.Tag tag, int position) {
+                if (isBlockTag(tag)) {
+                    text.append('\n');
+                }
+            }
+
+            private boolean isBlockTag(HTML.Tag tag) {
+                return tag == HTML.Tag.P || tag == HTML.Tag.DIV || tag == HTML.Tag.LI
+                    || tag == HTML.Tag.TR || tag == HTML.Tag.H1 || tag == HTML.Tag.H2
+                    || tag == HTML.Tag.H3 || tag == HTML.Tag.H4 || tag == HTML.Tag.H5
+                    || tag == HTML.Tag.H6 || tag == HTML.Tag.UL || tag == HTML.Tag.OL;
+            }
         }, true);
-        return text.toString().replaceAll("\\s+", " ").trim();
+        return text.toString().replaceAll("[ \\t]+", " ").replaceAll(" *\\n *", "\n").trim();
     }
 
     private static String match(Pattern pattern, String text) {
