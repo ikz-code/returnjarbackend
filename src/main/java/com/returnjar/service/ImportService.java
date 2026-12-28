@@ -132,7 +132,7 @@ public class ImportService {
             senderEmail.trim().toLowerCase(java.util.Locale.ROOT))
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                 "Forwarding sender is not a ReturnJar account"));
-        return createImport(account.email(), "FORWARDED", sha256(raw), message.candidate());
+        return saveForwardedEmail(account.email(), raw, message.candidate());
     }
 
     private ImportView saveForwardedEmail(String email, byte[] raw, ImportCandidate candidate) {
