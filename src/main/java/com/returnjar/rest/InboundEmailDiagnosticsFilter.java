@@ -34,19 +34,19 @@ public class InboundEmailDiagnosticsFilter extends OncePerRequestFilter {
         long startedAt = System.nanoTime();
         String route = request.getRequestURI().endsWith("/shared") ? "shared" : "private-alias";
         MDC.put("inboundDiagnosticId", diagnosticId);
-        log.info(
-            "Inbound email HTTP request started: diagnosticId={}, method={}, route={}, contentType={}, contentLength={}, timestampHeaderPresent={}, signatureHeaderPresent={}, senderHeaderPresent={}, keyFingerprintHeaderPresent={},
-            diagnosticId,
-            request.getMethod(),
-            route,
-            request.getContentType(),
-            request.getContentLengthLong(),
-            request.getHeader("X-Returnjar-Timestamp") != null,
-            request.getHeader("X-Returnjar-Signature") != null,
-            request.getHeader("X-Returnjar-Sender") != null,
-            request.getHeader("X-Returnjar-Key-Fingerprint") != null
-        );
         try {
+            log.info(
+                "Inbound email HTTP request started: diagnosticId={}, method={}, route={}, contentType={}, contentLength={}, timestampHeaderPresent={}, signatureHeaderPresent={}, senderHeaderPresent={}, keyFingerprintHeaderPresent={}",
+                diagnosticId,
+                request.getMethod(),
+                route,
+                request.getContentType(),
+                request.getContentLengthLong(),
+                request.getHeader("X-Returnjar-Timestamp") != null,
+                request.getHeader("X-Returnjar-Signature") != null,
+                request.getHeader("X-Returnjar-Sender") != null,
+                request.getHeader("X-Returnjar-Key-Fingerprint") != null
+            );
             filterChain.doFilter(request, response);
         } catch (IOException | ServletException | RuntimeException exception) {
             log.error(
