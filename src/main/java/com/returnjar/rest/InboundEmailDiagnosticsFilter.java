@@ -52,8 +52,7 @@ public class InboundEmailDiagnosticsFilter extends OncePerRequestFilter {
             log.error(
                 "Inbound email HTTP request threw before completion: diagnosticId={}, exceptionType={}",
                 diagnosticId,
-                exception.getClass().getSimpleName(),
-                exception
+                exception.getClass().getSimpleName()
             );
             throw exception;
         } finally {
