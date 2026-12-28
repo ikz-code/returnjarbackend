@@ -1,6 +1,6 @@
 package com.returnjar.service;
 
-import com.returnjar.model.ReturnView;
+import com.returnjar.model.ImportView;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
