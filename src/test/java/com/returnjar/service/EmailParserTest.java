@@ -110,6 +110,7 @@ class EmailParserTest {
             MIME-Version: 1.0
             Content-Type: text/plain; charset=UTF-8
 
+            Retailer: Amazon
             Item: Wireless headphones
             Order number: 12345
             --outer--
