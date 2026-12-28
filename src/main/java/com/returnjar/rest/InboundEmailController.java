@@ -1,6 +1,6 @@
 package com.returnjar.rest;
 
-import com.returnjar.model.ReturnView;
+import com.returnjar.model.ImportView;
 import com.returnjar.service.InboundEmailService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
@@ -27,7 +27,7 @@ public class InboundEmailController {
     }
 
     @PostMapping(path = "/shared", consumes = {MediaType.APPLICATION_OCTET_STREAM_VALUE, "message/rfc822"})
-    public ReturnView receiveShared(
+    public ImportView receiveShared(
         @RequestHeader(value = "X-Returnjar-Sender", required = false) String sender,
         @RequestHeader(value = "X-Returnjar-Timestamp", required = false) String timestamp,
         @RequestHeader(value = "X-Returnjar-Signature", required = false) String signature,
@@ -41,7 +41,7 @@ public class InboundEmailController {
             sender != null && !sender.isBlank(), timestamp != null && !timestamp.isBlank(),
             signature != null && !signature.isBlank(), workerKeyFingerprint != null && !workerKeyFingerprint.isBlank());
         try {
-            ReturnView result = inbound.receiveShared(sender, timestamp, signature, raw, workerKeyFingerprint);
+            ImportView result = inbound.receiveShared(sender, timestamp, signature, raw, workerKeyFingerprint);
             log.info("Inbound email request completed: diagnosticId={}, mode=shared, result=created, returnId={}",
                 diagnosticId, result.id());
             return result;
@@ -57,7 +57,7 @@ public class InboundEmailController {
     }
 
     @PostMapping(path = "/{alias}", consumes = {MediaType.APPLICATION_OCTET_STREAM_VALUE, "message/rfc822"})
-    public ReturnView receive(
+    public ImportView receive(
         @PathVariable String alias,
         @RequestHeader(value = "X-Returnjar-Timestamp", required = false) String timestamp,
         @RequestHeader(value = "X-Returnjar-Signature", required = false) String signature,
@@ -69,7 +69,7 @@ public class InboundEmailController {
             diagnosticId, request.getContentType(), raw == null ? 0 : raw.length,
             timestamp != null && !timestamp.isBlank(), signature != null && !signature.isBlank());
         try {
-            ReturnView result = inbound.receive(alias, timestamp, signature, raw);
+            ImportView result = inbound.receive(alias, timestamp, signature, raw);
             log.info("Inbound email request completed: diagnosticId={}, mode=alias, result=created, returnId={}",
                 diagnosticId, result.id());
             return result;

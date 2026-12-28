@@ -1,6 +1,6 @@
 package com.returnjar.config;
 
-import com.returnjar.model.ReturnView;
+import com.returnjar.model.ImportView;
 import com.returnjar.model.ReturnStatus;
 import java.math.BigDecimal;
 import com.returnjar.rest.InboundEmailController;
@@ -46,9 +46,8 @@ class InboundEmailSecurityTest {
         String workerFingerprint = "0123456789ab";
         byte[] raw = "Synthetic order email for security routing test"
             .getBytes(StandardCharsets.UTF_8);
-        ReturnView expected = new ReturnView(
-            UUID.randomUUID(), "Amazon", "Shoes", "12345", null, ReturnStatus.TO_RETURN,
-            null, null, true, new BigDecimal("36.79"), "USD", false, 0, Instant.now(), Instant.now());
+        ImportView expected = new ImportView(
+            UUID.randomUUID(), "FORWARDED", "APPROVED", Instant.now(), List.of());
 
         when(inbound.receiveShared(
             eq(sender), eq(timestamp), eq(signature), any(byte[].class), eq(workerFingerprint)
