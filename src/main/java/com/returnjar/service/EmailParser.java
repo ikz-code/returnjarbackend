@@ -259,7 +259,7 @@ public class EmailParser {
             .matcher(normalized).find()) {
             return ReturnStatus.COMPLETED;
         }
-        if (Pattern.compile("\\b(return (?:has been )?shipped|return in transit|return received|refund (?:is )?processing|refund initiated|refund pending)\\b")
+        if (Pattern.compile("\\b(return\\s+drop[\\s-]?off\\s+confirmation|drop[\\s-]?off\\s+confirmation|return (?:has been )?(?:dropped off|handed over)|return (?:has been )?shipped|return in transit|return received|refund (?:is )?processing|refund initiated|refund pending)\\b")
             .matcher(normalized).find()) {
             return ReturnStatus.REFUND_PENDING;
         }
