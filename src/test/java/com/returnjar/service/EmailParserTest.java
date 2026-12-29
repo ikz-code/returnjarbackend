@@ -154,6 +154,18 @@ class EmailParserTest {
     }
 
     @Test
+    void detectsTargetReturnDropOffConfirmationFromSubjectAndMatchesOrderReference() {
+        ImportCandidate candidate = parser.parseText(
+            "Order number: TGT-849201735",
+            "returns@target.com",
+            "Return Drop-Off Confirmation – Order");
+
+        assertEquals("Target", candidate.retailer());
+        assertEquals("TGT-849201735", candidate.orderReference());
+        assertEquals(com.returnjar.model.ReturnStatus.REFUND_PENDING, candidate.detectedStatus());
+    }
+
+    @Test
     void leavesStatusUnchangedWhenEmailDoesNotContainProgressEvidence() {
         ImportCandidate candidate = parser.parseText(
             "Your order has shipped. Item: Winter jacket", "orders@amazon.com", null);
