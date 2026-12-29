@@ -51,7 +51,7 @@ public class InboundEmailController {
             throw exception;
         } catch (RuntimeException exception) {
             log.error("Inbound email request failed unexpectedly: diagnosticId={}, mode=shared, exceptionType={}",
-                diagnosticId, exception.getClass().getSimpleName(), exception);
+                diagnosticId, exception.getClass().getSimpleName());
             throw exception;
         }
     }
