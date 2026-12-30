@@ -18,5 +18,13 @@ public record CreateReturnRequest(
     LocalDate returnDeadline,
     @Size(max = 500) String reason,
     @DecimalMin("0.00") @Digits(integer = 10, fraction = 2) BigDecimal refundAmount,
-    @Pattern(regexp = "[A-Za-z]{3}") String currency
-) {}
+    @Pattern(regexp = "[A-Za-z]{3}") String currency,
+    @Size(max = 80) String trackingNumber
+) {
+    public CreateReturnRequest(String retailer, String itemName, String orderReference,
+        LocalDate purchasedAt, LocalDate returnDeadline, String reason,
+        BigDecimal refundAmount, String currency) {
+        this(retailer, itemName, orderReference, purchasedAt, returnDeadline, reason,
+            refundAmount, currency, null);
+    }
+}
