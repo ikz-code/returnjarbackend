@@ -29,8 +29,9 @@ public class ReturnRepository {
     private final JdbcTemplate jdbc;
     private final CarrierTrackingService carriers;
 
-    public ReturnRepository(JdbcTemplate jdbc) {
+    public ReturnRepository(JdbcTemplate jdbc, CarrierTrackingService carriers) {
         this.jdbc = jdbc;
+        this.carriers = carriers;
     }
 
     public Optional<UUID> findOrderId(UUID userId, String retailer, String orderReference) {
