@@ -48,6 +48,7 @@ public class ReturnService {
                 returns.createOrder(newOrderId, userId, retailer, orderReference, request.purchasedAt());
                 return newOrderId;
             });
+        returns.updateOrderTracking(userId, orderId, request.trackingNumber());
         String currency = request.currency() == null || request.currency().isBlank()
             ? "USD" : request.currency().toUpperCase(Locale.ROOT);
         String reason = blankToNull(request.reason());
@@ -127,6 +128,8 @@ public class ReturnService {
                 request.refundAmount(), currency) != 1) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Return was changed; reload and try again");
         }
+        returns.findOrderIdForReturn(userId, returnId)
+            .ifPresent(orderId -> returns.updateOrderTracking(userId, orderId, request.trackingNumber()));
         returns.addEvent(userId, returnId, "DETAILS_UPDATED", "Return details edited.");
         return get(email, returnId);
     }
