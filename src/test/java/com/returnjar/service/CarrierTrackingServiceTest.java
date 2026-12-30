@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CarrierTrackingServiceTest {
-    private final CarrierTrackingService carriers = new CarrierTrackingService();
+    private final CarrierTrackingService carriers = new CarrierTrackingService(new UpsTrackingProvider());
 
     @Test
     void recognizesOneHundredValidUpsTrackingNumbersAndBuildsSafeLinks() {
