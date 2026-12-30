@@ -27,7 +27,7 @@ public class ReturnRepository {
         """;
 
     private final JdbcTemplate jdbc;
-    private final CarrierTrackingService carriers = new CarrierTrackingService();
+    private final CarrierTrackingService carriers;
 
     public ReturnRepository(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
