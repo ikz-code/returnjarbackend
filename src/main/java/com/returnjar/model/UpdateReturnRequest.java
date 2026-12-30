@@ -19,5 +19,13 @@ public record UpdateReturnRequest(
     @Size(max = 500) String reason,
     @DecimalMin("0.00") @Digits(integer = 10, fraction = 2) BigDecimal refundAmount,
     @Pattern(regexp = "[A-Za-z]{3}") String currency,
-    @NotNull Long expectedVersion
-) {}
+    @NotNull Long expectedVersion,
+    @Size(max = 80) String trackingNumber
+) {
+    public UpdateReturnRequest(String retailer, String itemName, String orderReference,
+        LocalDate purchasedAt, LocalDate returnDeadline, String reason,
+        BigDecimal refundAmount, String currency, Long expectedVersion) {
+        this(retailer, itemName, orderReference, purchasedAt, returnDeadline, reason,
+            refundAmount, currency, expectedVersion, null);
+    }
+}
