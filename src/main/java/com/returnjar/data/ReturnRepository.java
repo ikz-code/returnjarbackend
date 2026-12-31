@@ -3,6 +3,7 @@ package com.returnjar.data;
 import com.returnjar.model.ReturnEventView;
 import com.returnjar.model.ReturnStatus;
 import com.returnjar.model.ReturnView;
+import com.returnjar.service.CarrierTrackingService;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
@@ -18,7 +19,7 @@ import java.util.UUID;
 public class ReturnRepository {
     private static final String RETURN_SELECT = """
         SELECT r.id, o.retailer, r.item_name, o.order_reference, o.purchased_at,
-               r.status, r.reason, r.return_deadline, r.refund_amount, r.currency,
+               r.status, r.reason, r.return_deadline, r.refund_amount, r.currency, o.tracking_number,
                r.version, r.created_at, r.updated_at
         FROM tracked_returns r
         JOIN orders o ON o.id = r.order_id
@@ -26,9 +27,11 @@ public class ReturnRepository {
         """;
 
     private final JdbcTemplate jdbc;
+    private final CarrierTrackingService carriers;
 
-    public ReturnRepository(JdbcTemplate jdbc) {
+    public ReturnRepository(JdbcTemplate jdbc, CarrierTrackingService carriers) {
         this.jdbc = jdbc;
+        this.carriers = carriers;
     }
 
     public Optional<UUID> findOrderId(UUID userId, String retailer, String orderReference) {
@@ -91,6 +94,19 @@ public class ReturnRepository {
             SET status = ?, version = version + 1, updated_at = now()
             WHERE id = ? AND user_id = ?
             """, status.name(), returnId, userId);
+    }
+
+    public void updateOrderTracking(UUID userId, UUID orderId, String trackingNumber) {
+        if (trackingNumber != null && !trackingNumber.isBlank()) {
+            jdbc.update("UPDATE orders SET tracking_number = ? WHERE id = ? AND user_id = ?",
+                trackingNumber.trim(), orderId, userId);
+        }
+    }
+
+    public Optional<UUID> findOrderIdForReturn(UUID userId, UUID returnId) {
+        return jdbc.query("SELECT order_id FROM tracked_returns WHERE id = ? AND user_id = ?",
+            (rs, rowNum) -> rs.getObject("order_id", UUID.class), returnId, userId)
+            .stream().findFirst();
     }
 
     public void updateOrderPurchaseDate(UUID userId, UUID orderId, LocalDate purchasedAt) {
@@ -214,6 +230,8 @@ public class ReturnRepository {
             BigDecimal amount = rs.getBigDecimal("refund_amount");
             LocalDate deadline = rs.getObject("return_deadline", LocalDate.class);
             ReturnStatus status = ReturnStatus.valueOf(rs.getString("status"));
+            String trackingNumber = rs.getString("tracking_number");
+            CarrierTrackingService.CarrierMatch carrier = carriers.identify(trackingNumber);
             return new ReturnView(
                 rs.getObject("id", UUID.class),
                 rs.getString("retailer"),
@@ -229,7 +247,8 @@ public class ReturnRepository {
                 amount != null && amount.compareTo(new BigDecimal("100.00")) > 0,
                 rs.getLong("version"),
                 rs.getTimestamp("created_at").toInstant(),
-                rs.getTimestamp("updated_at").toInstant());
+                rs.getTimestamp("updated_at").toInstant(),
+                carrier.trackingNumber(), carrier.carrierName(), carrier.trackingUrl(), carrier.supported());
         };
     }
 }
